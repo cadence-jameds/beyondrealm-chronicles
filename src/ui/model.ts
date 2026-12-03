@@ -19,6 +19,7 @@ export interface UiCard {
  readonly id: string; readonly title: string; readonly subtitle?: string; readonly description?: string; readonly image?: string;
  readonly facts?: readonly UiFact[]; readonly actions?: readonly UiAction[]; readonly tone?: 'safe' | 'warn' | 'danger' | 'neutral';
  readonly section?: string; readonly icon?: string;
+ readonly quality?:string; readonly identified?:boolean; readonly sourceLabel?:string; readonly sourceKind?:'mentor'|'book';
 }
 export interface UiEquipmentSlot {
  readonly id: string; readonly title: string; readonly item?: UiCard;
@@ -107,7 +108,7 @@ export interface UiShopOffer extends UiCard {
  readonly unitPrice: number; readonly maxQuantity: number; readonly owned?: number; readonly action: UiAction;
 }
 export interface UiShop {readonly silver: number; readonly buy: readonly UiShopOffer[]; readonly sell: readonly UiShopOffer[]}
-export interface UiService {readonly shop?: UiShop; readonly title: string; readonly lead?: string; readonly cards: readonly UiCard[]; readonly image?: string }
+export interface UiService {readonly shop?: UiShop; readonly learn?:{readonly local:readonly UiCard[];readonly catalog:readonly UiCard[]}; readonly title: string; readonly lead?: string; readonly cards: readonly UiCard[]; readonly image?: string }
 export interface GameView {
  readonly version: string; readonly phase: 'loading' | 'title' | 'play' | 'error';
  readonly phaseMessage?: string; readonly titleArt?: string; readonly titleActions?: readonly UiAction[];

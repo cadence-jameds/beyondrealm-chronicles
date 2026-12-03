@@ -1,0 +1,66 @@
+import 'fake-indexeddb/auto';
+import {afterEach,expect,it,vi} from 'vitest';
+import {admitCommand,advanceTimeline,createTimeline} from '../src/kernel';
+import {hashTagged} from '../src/kernel/canonical';
+import {contract,decode,encode} from '../src/game/checkpoint';
+import {HERO} from '../src/game/content';
+import {ARGS,reducers,registry} from '../src/game/simulation';
+import {addItem,currentTown,identificationCost,initialGame,storageHolder,validateGame} from '../src/game/town';
+import {gearLoadoutStats} from '../src/rules/character';
+import {rollGear} from '../src/rules/gear-loot';
+import {openSaveStore,PROTOTYPE_PROFILE,type SaveStore} from '../src/storage';
+
+const wall=1767340800000, saveId='qa-gear-instance',seed='b2'.repeat(32);
+let db:SaveStore|undefined;
+afterEach(async()=>{
+  db?.close();db=undefined;
+  await new Promise<void>((resolve,reject)=>{const r=indexedDB.deleteDatabase(PROTOTYPE_PROFILE);r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('blocked'));});
+  vi.unstubAllGlobals();
+});
+it('keeps unidentified loot out of equipped gear, then identifies, wears, reloads and returns the same instance',async()=>{
+  vi.stubGlobal('navigator',{locks:{request:<T>(_name:string,_opt:object,fn:(lock:object)=>Promise<T>)=>fn({})}});
+  db=await openSaveStore({profile:PROTOTYPE_PROFILE,prototype:contract});
+  const g=initialGame(saveId,seed);
+  // A genuine, reproducible authority roll, inserted into the local town store only for this focused inventory test.
+  const drop=Array.from({length:300},(_,i)=>rollGear({seed,saveId,sourceId:'qa-gear-delve',ordinal:i+1,source:'guardian',depth:1})).find(x=>x.definition==='reed-edge'&&x.roll.rarity==='MAGIC'&&x.roll.affixes.some(a=>a.id==='keen'));
+  expect(drop,'expected seeded early wearable roll').toBeDefined();
+  const i=addItem(g,drop!.definition,1,'TOWN_STORAGE',storageHolder(currentTown(g)),'qa-created-roll');
+  i.gearRoll=drop!.roll;
+  const oldGold=g.gold, fee=identificationCost(i), original=hashTagged('QA-GEAR-ROLL',drop!.roll);
+  validateGame(g);
+  let current=await db.commit({saveId,expectedCommitVersion:null,next:encode(createTimeline(saveId,wall,g),0)});
+  let step=0;
+  const cmd=async(intentType:string,args:{itemId:string;version?:number;character?:string})=>{
+    const timeline=decode(current),intent=admitCommand(timeline,{intentId:'gear-intent-'+(++step),intentType,argsSchemaVersion:ARGS,args},wall,registry);
+    const result=advanceTimeline(intent.state,registry,reducers,40);
+    const version=Number(current.manifest[0]!.data.commitVersion);
+    current=await db!.commit({saveId,expectedCommitVersion:version,next:encode(result.state,version+1)});
+    return {domain:decode(current).domain,command:result.state.commands.at(-1)!};
+  };
+  const denied=await cmd('equip',{itemId:i.id,character:HERO});
+  expect(denied.command.status).toBe('REJECTED_WITH_REASON');
+  expect(denied.domain.gold).toBe(oldGold);
+  expect(denied.domain.items[i.id]?.where).toBe('TOWN_STORAGE');
+  const known=await cmd('identify-gear',{itemId:i.id,version:i.version});
+  expect(known.command.status).toBe('COMMITTED');
+  expect(known.domain.items[i.id]?.identified).toBe(true);
+  expect(known.domain.gold).toBe(oldGold-fee);
+  expect(hashTagged('QA-GEAR-ROLL',known.domain.items[i.id]?.gearRoll)).toBe(original);
+  const same=await cmd('identify-gear',{itemId:i.id,version:known.domain.items[i.id]!.version});
+  expect(same.command.status).toBe('REJECTED_WITH_REASON');
+  expect(same.domain.gold).toBe(oldGold-fee);
+  const worn=await cmd('equip',{itemId:i.id,character:HERO});
+  expect(worn.command.status).toBe('COMMITTED');
+  expect(worn.domain.items[i.id]?.where).toBe('CHARACTER_EQUIPPED');
+  expect(gearLoadoutStats(worn.domain.characters[HERO]!).attack).toBeGreaterThan(10);
+  expect(worn.domain.characters[HERO]?.equippedRolls?.HAND_MAIN?.id).toBe(drop!.roll.id);
+  expect(Object.values(worn.domain.receipts).filter(r=>r.type==='gear-identified')).toHaveLength(1);
+  db.close();db=await openSaveStore({profile:PROTOTYPE_PROFILE,prototype:contract});
+  current=(await db.read(saveId))!;
+  expect(decode(current).domain.characters[HERO]?.equippedRolls?.HAND_MAIN).toEqual(drop!.roll);
+  const removed=await cmd('unequip',{itemId:i.id,character:HERO});
+  expect(removed.command.status).toBe('COMMITTED');
+  expect(removed.domain.items[i.id]?.where).toBe('TOWN_STORAGE');
+  expect(removed.domain.characters[HERO]?.equippedRolls).toBeUndefined();
+  expect(hashTagged('QA-GEAR-ROLL',removed.domain.items[i.id]?.gearRoll)).toBe(original);
+});

@@ -1,6 +1,9 @@
+import {GEAR_BASES} from '../rules/gear-expansion';
+import {knowledgeBooks} from './skill-access';
+import {skills} from '../rules/catalog';
 import {equipment} from '../rules/catalog';
 import type {TownId,RegionId} from './world';
-export const VERSION='0.4.0-prototype';
+export const VERSION='0.5.0-prototype';
 export const CONTENT='prototype-content-v1';
 export const SAVE_ID='slot-01';
 export const HERO='hero';
@@ -29,7 +32,7 @@ export const RECRUITS:readonly Recruit[]=[
  {id:'recruit.neri',name:'奈莉',line:'曾沿濕地木樁測水深，習慣從後排射擊。',gear:'river-bow',cost:76,hp:79,town:'cloudwatch'},
  {id:'recruit.ves',name:'維絲',line:'用舊星盤讀季節，也會以岩脊結界守住同伴。',gear:'padded-vest',cost:79,hp:82,town:'cloudwatch',learned:['shell','stone-aegis']},
 ];
-type Goods={name:string;grams:number;price:number;stock:number;kind:'gear'|'supply'|'material'|'quest';art:string};
+type Goods={name:string;grams:number;price:number;stock:number;kind:'gear'|'supply'|'material'|'quest'|'book';art:string};
 export const ITEMS:ReadOnlyItems={
  'rust-sword':{name:equipment['rust-sword']!.name,grams:equipment['rust-sword']!.weightGrams,price:28,stock:4,kind:'gear',art:'sword'},
  'ash-spear':{name:equipment['ash-spear']!.name,grams:equipment['ash-spear']!.weightGrams,price:42,stock:4,kind:'gear',art:'ash-spear'},
@@ -70,6 +73,8 @@ export const ITEMS:ReadOnlyItems={
  'moon-reed':{name:'月光蘆葦',grams:105,price:19,stock:0,kind:'material',art:'moon-reed'},
  'star-fragment':{name:'墜星碎片',grams:155,price:27,stock:0,kind:'material',art:'star-fragment'},
  chitin:{name:'甲蟲硬殼',grams:280,price:12,stock:0,kind:'material',art:'chitin'},
+ ...Object.fromEntries(Object.entries(GEAR_BASES).map(([id,b])=>[id,{name:b.equipment.name,grams:b.equipment.weightGrams,price:b.price,stock:b.stock,kind:'gear',art:id} satisfies Goods])),
+ ...Object.fromEntries(knowledgeBooks.map(b=>[b.itemId,{name:`《${skills[b.skillId]!.name}》技能書`,grams:180,price:24,stock:0,kind:'book',art:b.art} satisfies Goods])),
 };
 type ReadOnlyItems=Readonly<Record<string,Goods|undefined>>;
 export type QuestDef={id:string;name:string;brief:string;policy:'HISTORICAL_FACT'|'AFTER_ACCEPT'|'TURN_IN_REQUIRED';key:string;qty:number;reward:number;town?:TownId;region?:RegionId;};

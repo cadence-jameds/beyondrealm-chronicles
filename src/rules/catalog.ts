@@ -1,4 +1,9 @@
 import {expandedSkills} from './skills';
+import {expandedEquipment} from './gear-expansion';
+import {elementalSkills} from './skill-content/elemental';
+import {arcanaSkills} from './skill-content/arcana';
+import {faithSkills} from './skill-content/faith';
+import {explorationSkills} from './skill-content/exploration';
 /** PROTOTYPE v1, sourced from G03 P4 / G05 C1–C5 / G09 3.3; content values are provisional. */
 export const RULES_VERSION = 'br-prototype-rules-v1';
 export const attributeKeys = ['STR','VIT','DEX','AGI','INT','WIS'] as const;
@@ -30,7 +35,7 @@ export const talents = {
   'still-hymn':{name:'靜歌', domain:'faith:support'}
 } as const satisfies Record<string,{name:string; domain:Domain}>;
 export type TalentId = keyof typeof talents;
-export const equipmentSlots=['HAND_MAIN','HAND_OFF','BODY','ACCESSORY'] as const;
+export const equipmentSlots=['HAND_MAIN','HAND_OFF','BODY','ACCESSORY','HEAD','HANDS','FEET'] as const;
 export type Slot = typeof equipmentSlots[number];
 export type WeaponDefinition={domain:Domain; range:Range; dmg:number; durationMs:number; accuracyPPM?:number; actionName?:string};
 export type EquipmentDefinition={name:string; slots:readonly Slot[]; min?:Partial<Attributes>; weightGrams:number; weapon?:WeaponDefinition; armor?:number; mdef?:number; shield?:{qualityPPM:number; blocksMagic:boolean}};
@@ -61,13 +66,17 @@ export const equipment: Readonly<Record<string,EquipmentDefinition>> = {
   'wind-bow':{name:'高風長弓',slots:['HAND_MAIN','HAND_OFF'],weightGrams:1500,min:{DEX:14},weapon:{domain:'weapon:bow',range:'RANGED',dmg:21,durationMs:2800,accuracyPPM:60_000}},
   'iron-shield':{name:'鐵面盾',slots:['HAND_OFF'],weightGrams:2900,min:{VIT:14},armor:21,shield:{qualityPPM:45_000,blocksMagic:false}},
   'layered-coat':{name:'疊甲護衣',slots:['BODY'],weightGrams:2400,min:{VIT:14},armor:20,mdef:14},
-  'amber-amulet':{name:'琥珀護符',slots:['ACCESSORY'],weightGrams:200,min:{WIS:14},mdef:14}
+  'amber-amulet':{name:'琥珀護符',slots:['ACCESSORY'],weightGrams:200,min:{WIS:14},mdef:14},
+  ...expandedEquipment
 };
 export const fists:WeaponDefinition={domain:'weapon:unarmed',range:'MELEE_ADJACENT',dmg:5,durationMs:1500};
-export type SkillEffect=
-  |{tag:'DEF_UP'|'MDEF_UP'|'AIM'|'VEIL'|'MAGIC_WEAKEN'|'ARMOR_SOFTEN'|'DEF_DOWN'|'FAMILIAR';amount:number;durationMs:number}
-  |{tag:'ENCHANT';element:Exclude<Element,'neutral'>;durationMs:number};
-export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD'|'EFFECT';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;areaShape?:'COLUMN';weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string;effect?:SkillEffect;onHit?:SkillEffect;accuracyPPM?:number;shieldFracture?:number;summary?:string};
+export type SkillEffect=(
+  |{tag:'DEF_UP'|'MDEF_UP'|'AIM'|'VEIL'|'MAGIC_WEAKEN'|'ARMOR_SOFTEN'|'DEF_DOWN'|'FAMILIAR'|'MDEF_DOWN'|'PHYSICAL_WEAKEN'|'STRIKE_POWER'|'SPELL_POWER'|'HASTE'|'RECOVERY_DELAY';amount:number;durationMs:number}
+  |{tag:'ENCHANT';element:Exclude<Element,'neutral'>;durationMs:number})&{label?:string};
+export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD'|'EFFECT';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;areaShape?:'COLUMN'|'ROW'|'ALL';weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string;effect?:SkillEffect;onHit?:SkillEffect;accuracyPPM?:number;shieldFracture?:number;summary?:string;execution?:'EXPLORATION';teachDepth?:1|2|3;targetTeam?:'ALLY'|'ENEMY';
+  eligibility?:'WARD'|'NATURAL_ARMOR'|'FRONT'|'MID_BACK'|'CASTER'|'LOW_HP'|'HIGH_HP'|'WEAPON'|'WOUNDED';
+  cleanse?:readonly SkillEffect['tag'][];mpRestore?:number;mpDrain?:number;wardAdd?:number;
+  damageBonus?:{when:NonNullable<Skill['eligibility']>;permille:number};};
 export const skills:Readonly<Record<string,Skill>>={
   'ember':{name:'流火',domain:'magic:fire',kind:'MAGIC',range:'SPELL_REMOTE',mp:4,power:19,castMs:1600,recoveryMs:400,cooldownMs:900,element:'fire',retarget:'RESELECT_AT_RESOLVE'},
   'stone-sweep':{name:'石月迴響',domain:'magic:earth',kind:'MAGIC',range:'SPELL_REMOTE',mp:7,power:13,castMs:2300,recoveryMs:600,cooldownMs:4000,element:'earth',radius:1,retarget:'NONE'},
@@ -79,5 +88,9 @@ export const skills:Readonly<Record<string,Skill>>={
   'river-mend':{name:'溪泉療癒',domain:'faith:healing',kind:'HEAL',range:'SPELL_REMOTE',mp:8,power:33,castMs:1800,recoveryMs:550,cooldownMs:3000,prior:'spring',retarget:'RESELECT_AT_RESOLVE'},
   'stone-aegis':{name:'岩脊結界',domain:'magic:barrier',kind:'WARD',range:'SELF',mp:8,power:28,castMs:1950,recoveryMs:450,cooldownMs:6300,prior:'shell',retarget:'NONE'},
   'piercing-lunge':{name:'穿刺突步',domain:'weapon:spear',kind:'PHYSICAL',range:'MELEE_REACH',mp:3,power:25,castMs:2050,recoveryMs:700,cooldownMs:3000,weapon:'weapon:spear',minDomain:1,retarget:'RESELECT_AT_RESOLVE'},
-  ...expandedSkills
+  ...expandedSkills,
+  ...elementalSkills,
+  ...arcanaSkills,
+  ...faithSkills,
+  ...explorationSkills
 };

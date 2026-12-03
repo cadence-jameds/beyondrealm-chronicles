@@ -97,11 +97,14 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   return `<div class="br-action"><button class="br-button ${a.danger?'is-danger':''}" data-action="${key}" data-focus-key="${esc(a.type+':'+JSON.stringify(a.args??{}))}" ${a.disabledReason||pending?'disabled':''}>${esc(a.label)}</button>${a.disabledReason||a.detail?`<small>${esc(a.disabledReason??a.detail)}</small>`:''}</div>`;
  }
  const actions=(list:readonly UiAction[]|undefined):string=>list?.length?`<div class="br-actions">${list.map(action).join('')}</div>`:'';
+ function quality(c:UiCard|undefined):string {
+  return c&&(c.quality||c.identified===false)?`<span class="br-quality" data-quality="${esc(c.quality??'')}">${icon('compass')}${esc(c.quality??'')}${c.identified===false?(c.quality?' · 未鑑定':'未鑑定'):''}</span>`:'';
+ }
  function card(c:UiCard):string {
-  return `<article class="br-card ${c.tone?'is-'+cls(c.tone):''}">${c.icon==='item'?itemImage(c.image):localImage(c.image,'','br-card-image')}<div><h3>${esc(c.title)}</h3>${c.subtitle?`<p class="br-meta">${esc(c.subtitle)}</p>`:''}${c.description?`<p>${esc(c.description)}</p>`:''}${facts(c.facts)}${actions(c.actions)}</div></article>`;
+  return `<article class="br-card ${c.tone?'is-'+cls(c.tone):''}">${c.icon==='item'?itemImage(c.image):localImage(c.image,'','br-card-image')}<div><h3>${esc(c.title)}</h3>${quality(c)}${c.subtitle?`<p class="br-meta">${esc(c.subtitle)}</p>`:''}${c.description?`<p>${esc(c.description)}</p>`:''}${facts(c.facts)}${actions(c.actions)}</div></article>`;
  }
  function groupedCards(data:readonly UiCard[],fallback:string):string {
-  const matches=data.filter(c=>(!groupFilter||c.section===groupFilter)&&[c.title,c.subtitle,c.description,...(c.facts?.map(f=>f.value)??[])].join(' ').toLowerCase().includes(searchText.trim().toLowerCase()));
+  const matches=data.filter(c=>(!groupFilter||c.section===groupFilter)&&[c.title,c.subtitle,c.description,c.quality,c.identified===false?'未鑑定':'',...(c.facts?.map(f=>f.value)??[])].join(' ').toLowerCase().includes(searchText.trim().toLowerCase()));
   const groups=[...new Set(matches.map(c=>c.section??''))];
   return !groups.length?empty(fallback):groups.map(k=>`<section class="br-service-chapter">${k?`<h2>${esc(k)}</h2>`:''}${cards(matches.filter(c=>(c.section??'')===k),fallback)}</section>`).join('');
  }
@@ -326,7 +329,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(!p.equipmentSlots?.length)return (p.equipment?.length?cards(p.equipment,''):empty('目前沒有已裝備的物品。'))+nav('bag','打開城庫','shop');
   const current=p.equipmentSlots.find(v=>v.id===selectedGear)??p.equipmentSlots[0]!;
   const showItem=(c:UiCard)=>card({...c,actions:undefined});
-  return `<div class="br-gear-layout"><section><h3>裝備欄</h3><p class="br-caption">選一個部位，就能查看已穿戴與可替換的裝備。</p><div class="br-gear-slots">${p.equipmentSlots.map(v=>`<button type="button" data-gear-slot="${esc(v.id)}" data-focus-key="gear:${esc(v.id)}" aria-pressed="${current.id===v.id}">${v.item?itemImage(v.item.image):`<span class="br-empty-gear-icon">${icon('compass')}</span>`}<span><strong>${esc(v.title)}</strong><small>${esc(v.item?.title??'未裝備')}</small></span></button>`).join('')}</div></section><section class="br-gear-detail"><h3>${esc(current.title)} · 已穿戴</h3>${current.item?card(current.item):empty('此部位尚未裝備。')}<h3>從本鎮城庫替換</h3>${current.choices?.length?current.choices.map(c=>`<article class="br-gear-option">${showItem(c)}${c.comparison?.length?`<div class="br-comparison"><strong>換裝差異</strong>${facts(c.comparison)}</div>`:''}${actions(c.actions)}</article>`).join(''):empty('本鎮城庫目前沒有此部位的替換裝備。')}${nav('bag','打開城庫','shop')}</section></div>`;
+  return `<div class="br-gear-layout"><section><h3>裝備欄</h3><p class="br-caption">選一個部位，就能查看已穿戴與可替換的裝備。</p><div class="br-gear-slots">${p.equipmentSlots.map(v=>`<button type="button" data-gear-slot="${esc(v.id)}" data-focus-key="gear:${esc(v.id)}" aria-pressed="${current.id===v.id}">${v.item?itemImage(v.item.image):`<span class="br-empty-gear-icon">${icon('compass')}</span>`}<span><strong>${esc(v.title)}</strong><small>${esc(v.item?.title??'未裝備')}</small>${quality(v.item)}</span></button>`).join('')}</div></section><section class="br-gear-detail"><h3>${esc(current.title)} · 已穿戴</h3>${current.item?card(current.item):empty('此部位尚未裝備。')}<h3>從本鎮城庫替換</h3>${current.choices?.length?current.choices.map(c=>`<article class="br-gear-option">${showItem(c)}${c.comparison?.length?`<details class="br-comparison" data-log-id="gear-compare:${esc(current.id+':'+c.id)}"><summary>換裝後的差異</summary>${facts(c.comparison)}</details>`:''}${actions(c.actions)}</article>`).join(''):empty('本鎮城庫目前沒有此部位的替換裝備。')}${nav('bag','打開城庫','shop')}</section></div>`;
  }
  function proficiencies(p:UiPerson):string {
   const rows=p.proficiencies??[];
@@ -344,7 +347,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
     disabledReason:o.action.disabledReason??(o.maxQuantity<1?'目前無法交易':undefined),
     fields:[...(o.action.fields??[]).filter(f=>f.key!=='quantity'),{...quantityField,key:'quantity',label:'件數',kind:'number' as const,min:1,max:o.maxQuantity,value:1}]};
    const key=String(actionSequence++);actionMap.set(key,ticket);
-   return `<article class="br-market-item">${itemImage(o.image)}<div><h3>${esc(o.title)}</h3><p class="br-caption">${esc(o.subtitle??'')}${o.owned!==undefined?` · 本鎮持有 ${esc(o.owned)} 件`:''}</p>${o.facts?.some(f=>f.label==='庫存')?`<p class="br-caption">庫存：${esc(o.facts.find(f=>f.label==='庫存')?.value)}</p>`:''}${itemFacts?.length?`<details class="br-market-specs" data-log-id="market:${esc(o.id)}"><summary>裝備數值</summary>${facts(itemFacts)}</details>`:''}</div><div class="br-market-price"><strong>${esc(o.unitPrice)} 銀幣<small>／件</small></strong><button type="button" class="br-button" data-action="${key}" data-focus-key="trade:${esc(shopMode+':'+o.id)}" aria-label="${esc(ticket.label)}" ${ticket.disabledReason||pending?'disabled':''}>${buying?'購買':'出售'}</button>${ticket.disabledReason?`<small>${esc(ticket.disabledReason)}</small>`:''}</div></article>`;
+   return `<article class="br-market-item">${itemImage(o.image)}<div><h3>${esc(o.title)}</h3>${quality(o)}<p class="br-caption">${esc(o.subtitle??'')}${o.owned!==undefined?` · 本鎮持有 ${esc(o.owned)} 件`:''}</p>${o.facts?.some(f=>f.label==='庫存')?`<p class="br-caption">庫存：${esc(o.facts.find(f=>f.label==='庫存')?.value)}</p>`:''}${itemFacts?.length?`<details class="br-market-specs" data-log-id="market:${esc(o.id)}"><summary>裝備數值</summary>${facts(itemFacts)}</details>`:''}</div><div class="br-market-price"><strong>${esc(o.unitPrice)} 銀幣<small>／件</small></strong><button type="button" class="br-button" data-action="${key}" data-focus-key="trade:${esc(shopMode+':'+o.id)}" aria-label="${esc(ticket.label)}" ${ticket.disabledReason||pending?'disabled':''}>${buying?'購買':'出售'}</button>${ticket.disabledReason?`<small>${esc(ticket.disabledReason)}</small>`:''}</div></article>`;
   }).join('')||empty(stock.length?'沒有符合搜尋的商品。':buying?'商人暫時沒有出售商品。':'目前沒有可出售的本鎮城庫物品。')}</div></section>`;
  }
  function party():string {
@@ -407,9 +410,35 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const archiveButton=(x:UiArchive)=>`<button data-archive="${esc(x.id)}" data-focus-key="archive:${esc(x.id)}" aria-pressed="${selected?.id===x.id}">${esc(x.title)}${x.subtitle?`<small>${esc(x.subtitle)}</small>`:''}</button>`;
   return heading('遠征日誌','先讀冒險經過與戰局的轉折；想知道每一招怎麼打，再展開逐步戰報。')+`<div class="br-columns"><section class="br-panel br-journal-archive"><details data-log-id="journal:archive"><summary>切換遠征紀錄${archives.length?`（${archives.length} 趟已完成）`:''}</summary><div class="br-archive">${active?`<button data-archive="" aria-pressed="${!selected}">進行中的遠征</button>`:''}${archives.map(archiveButton).join('')}${!active&&!archives.length?empty('完成第一趟遠征後，紀錄就會出現在這裡。'):''}</div></details></section>${panel(selected?.title??'目前遠征',`<label class="br-filter">篩選 <select aria-label="篩選日誌" data-filter data-focus-key="journal:filter"><option value="all">所有紀錄</option>${Object.entries(kinds).map(([id,label])=>`<option value="${id}" ${logFilter===id?'selected':''}>${label}</option>`).join('')}</select></label>${log(entries,logLimit)}${entries.length>logLimit?'<button class="br-subtle" data-ui="more-log">載入更多紀錄</button>':''}`)}`+(model.chronicle?.length?panel('永久紀事',cards(model.chronicle,'')):'')+'</div>';
  }
+ let skillMode:'local'|'catalog'='local',skillPage=0,skillQuery='',skillFamily='',skillSource='';
+ function skillLibrary(s:NonNullable<GameView['services']>['learn']):string {
+  if(!s?.learn)return '';
+  const all=skillMode==='local'?s.learn.local:s.learn.catalog;
+  const family=(c:UiCard)=>c.section??'其他';
+  const source=(c:UiCard)=>c.sourceKind==='book'?'魔物掉落技能書':c.sourceKind==='mentor'?'導師傳授':c.sourceLabel??'';
+  const families=[...new Set(all.map(family))];
+  const sources=[...new Set(all.map(source).filter(Boolean))];
+  const q=skillQuery.trim().toLocaleLowerCase();
+  const matches=all.filter(c=>(!skillFamily||family(c)===skillFamily)&&(!skillSource||source(c)===skillSource)&&(!q||[c.title,c.subtitle,c.description,c.sourceLabel,family(c),source(c),...(c.facts??[]).map(f=>f.value)].some(v=>String(v??'').toLocaleLowerCase().includes(q))));
+  const size=12, pages=Math.max(1,Math.ceil(matches.length/size)), page=Math.min(skillPage,pages-1);
+  const options=(keys:string[],current:string)=>'<option value="">全部</option>'+keys.map(key=>`<option value="${esc(key)}" ${current===key?'selected':''}>${esc(key)}</option>`).join('');
+  return `<section class="br-service-cover">${localImage(s.image,'','br-service-art')}${heading(s.title,s.lead)}</section>${nav('town','回到城鎮','town')}<section class="br-skill-library">
+   <nav class="br-tabs" aria-label="技能來源範圍"><button data-skill-mode="local" data-focus-key="skill-mode:local" aria-pressed="${skillMode==='local'}">本鎮可學</button><button data-skill-mode="catalog" data-focus-key="skill-mode:catalog" aria-pressed="${skillMode==='catalog'}">技能圖鑑</button></nav>
+   <p class="br-caption">${skillMode==='local'?'本鎮導師能教的技能，以及城庫有書可學的技能。':'查看導師與技能書來源。找到技能書後，到城庫選擇角色研習。'}</p>
+   <div class="br-skill-filters">
+    <label>搜尋技能<input data-skill-query data-focus-key="skill-query" type="search" value="${esc(skillQuery)}" placeholder="名稱、效果或已知來源"></label>
+    <label>類別<select data-skill-filter="family" data-focus-key="skill-family">${options(families,skillFamily)}</select></label>
+    ${sources.length>1?`<label>來源<select data-skill-filter="source" data-focus-key="skill-source">${options(sources,skillSource)}</select></label>`:''}
+   </div>
+   <p class="br-skill-count" tabindex="-1" role="status">${matches.length} 項${pages>1?` · 第 ${page+1}／${pages} 頁`:''}</p>
+   <div class="br-skill-results">${matches.slice(page*size,(page+1)*size).map(c=>`<details class="br-skill-entry" data-log-id="skill:${esc(c.id)}"><summary>${localImage(c.image,'','br-object-icon')}<span><strong>${esc(c.title)}</strong><small>${esc(family(c))}${source(c)?' · '+esc(source(c)):''}</small></span></summary><div>${c.subtitle?`<p class="br-caption">${esc(c.subtitle)}</p>`:''}${c.sourceLabel&&!c.facts?.some(f=>f.label==='取得途徑')?`<p class="br-caption">${esc(c.sourceLabel)}</p>`:''}${c.description?`<p>${esc(c.description)}</p>`:''}${facts(c.facts)}${actions(c.actions)}</div></details>`).join('')||empty('找不到符合條件的技能。請試著清除搜尋或篩選。')}</div>
+   ${pages>1?`<div class="br-skill-pages"><button class="br-subtle" data-skill-page="${page-1}" data-focus-key="skill-prev" ${page===0?'disabled':''}>上一頁</button><button class="br-button" data-skill-page="${page+1}" data-focus-key="skill-next" ${page===pages-1?'disabled':''}>下一頁</button></div>`:''}
+  </section>`;
+ }
  function page():string {
   if(route==='town')return town();
   if(route==='party')return party();
+  if(route==='learn'&&model.services?.learn?.learn)return skillLibrary(model.services.learn);
   if(route==='shop'&&model.services?.shop?.shop){const shop=model.services.shop;return `<section class="br-service-cover br-market-cover">${localImage(shop.image,'','br-service-art')}${heading(shop.title,shop.lead)}</section>`+nav('town','回到城鎮','town')+shopPage(shop.shop!);}
   if(route==='map')return mapPage();
   if(route==='plan')return planPage();
@@ -420,7 +449,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(route==='more')return heading('手札索引')+`<div class="br-actions">${nav('settings','設定與存檔','more')}${nav('chronicle','圖鑑與紀事','journal')}${(Object.entries(serviceNames) as [Service,[string,string,string]][]).filter(([key])=>model.services?.[key]).map(([k,[label,,glyph]])=>nav(k,label,glyph)).join('')}</div>`;
   const s=model.services?.[route];
   if(!s)return heading('城鎮服務')+empty('此頁目前無法使用。');
-  const worn=route==='bag'?(model.people??[]).filter(p=>p.equipment?.length).map(p=>`<li><strong>${esc(p.title)}</strong><div>${p.equipment!.map(i=>`<span>${itemImage(i.image)}${esc(i.title)}</span>`).join('')}</div></li>`).join(''):'';
+  const worn=route==='bag'?(model.people??[]).filter(p=>p.equipment?.length).map(p=>`<li><strong>${esc(p.title)}</strong><div>${p.equipment!.map(i=>`<span>${itemImage(i.image)}${esc(i.title)}${quality(i)}</span>`).join('')}</div></li>`).join(''):'';
   const groups=[...new Set(s.cards.flatMap(c=>c.section?[c.section]:[]))];
   return `<section class="br-service-cover">${localImage(s.image,'','br-service-art')}${heading(s.title,s.lead)}</section>`+
    `<div class="br-service-tools">${nav('town','回到城鎮','town')}${route==='bag'?'<button class="br-nav" data-ui="open-gear">角色裝備欄</button>':''}${s.cards.length>5?`<label>搜尋本頁<input type="search" data-service-search data-focus-key="service-search" placeholder="輸入名稱或說明" value="${esc(searchText)}"></label>`:''}
@@ -559,7 +588,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  function dragEnd():void {draggingSlot=undefined;}
  function updateViewport():void {if(teamExpanded===undefined&&route==='expedition'&&model.trip)render();}
  function currentGraph():UiGraph|undefined {return mapMode==='dungeon'?(regionMapId?model.regionMaps?.[regionMapId]:undefined)??model.dungeonMap:model.worldMap;}
- function move(next:UiRoute):void {if(route!==next){if(next==='shop')shopMode='buy';searchText='';groupFilter='';if(!pending&&noticeState==='good')notice='';}route=next;selectedSlot=undefined;render(true);window.scrollTo(0,0);}
+ function move(next:UiRoute):void {if(route!==next){if(next==='shop')shopMode='buy';if(next==='learn'){skillMode='local';skillPage=0;skillQuery='';skillFamily='';skillSource='';}searchText='';groupFilter='';if(!pending&&noticeState==='good')notice='';}route=next;selectedSlot=undefined;render(true);window.scrollTo(0,0);}
  async function download():Promise<void>{
   if(!port.exportSave||pending)return;
   pending=true;
@@ -569,6 +598,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  }
  function plannerInput(e:Event):void {
   if(!(e.target instanceof HTMLInputElement))return;
+  if(e.target.hasAttribute('data-skill-query')){if(e instanceof InputEvent&&e.isComposing)return;skillQuery=e.target.value;skillPage=0;render();return;}
   if(e.target.hasAttribute('data-service-search')){searchText=e.target.value;render();return;}
   if(e.target.type==='number')changePlannerField(e.target);
  }
@@ -611,6 +641,8 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
     openAction({...act,label:'正式出征',args:values.args,fields:undefined,confirm:`預估返城：${range(preview.eta,true)}。一旦出發，將依這份計畫鎖定隊伍與補給。`},b);
    return;
   }
+  if(d.skillMode==='local'||d.skillMode==='catalog'){skillMode=d.skillMode;skillPage=0;skillFamily='';skillSource='';render();return;}
+  if(d.skillPage!==undefined){skillPage=Math.max(0,Number(d.skillPage)||0);render();const count=root.querySelector<HTMLElement>('.br-skill-count');count?.focus({preventScroll:true});count?.scrollIntoView({block:'center'});return;}
   if(d.route){move(d.route as UiRoute);return;}
   if(d.action!==undefined){const a=actionMap.get(d.action);if(a)openAction(a,b);return;}
   if(d.gearSlot!==undefined){selectedGear=d.gearSlot;render();return;}
@@ -652,6 +684,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  async function change(e:Event):Promise<void> {
   const el=e.target;
   if((el instanceof HTMLSelectElement||el instanceof HTMLInputElement)&&changePlannerField(el))return;
+  if(el instanceof HTMLSelectElement&&el.dataset.skillFilter){if(el.dataset.skillFilter==='family')skillFamily=el.value;else skillSource=el.value;skillPage=0;render();return;}
   if(el instanceof HTMLSelectElement&&el.hasAttribute('data-service-filter')){groupFilter=el.value;render();return;}
   if(el instanceof HTMLSelectElement&&el.hasAttribute('data-filter')){logFilter=el.value as typeof logFilter;logLimit=30;render();return;}
   if(!(el instanceof HTMLInputElement))return;
@@ -666,7 +699,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  }
  desktopMedia.addEventListener('change',updateViewport);
  root.addEventListener('click',click);
- root.addEventListener('change',change);root.addEventListener('input',plannerInput);
+ root.addEventListener('change',change);root.addEventListener('input',plannerInput);root.addEventListener('compositionend',plannerInput);
  root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);root.addEventListener('drop',dragDrop);root.addEventListener('dragend',dragEnd);
  const unsub=port.subscribe(next=>{
   if(!alive)return;
@@ -690,5 +723,5 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(transition)window.scrollTo(0,0);
  });
  render();
- return ()=>{alive=false;mobileMeasure.disconnect();unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
+ return ()=>{alive=false;mobileMeasure.disconnect();unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);root.removeEventListener('compositionend',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
 }

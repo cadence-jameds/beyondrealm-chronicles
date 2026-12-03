@@ -38,8 +38,9 @@ describe('combat skill additions exercise real rules',()=>{
       expect(()=>canonicalBytes(b)).not.toThrow();
     }
     expect(Object.keys(expandedSkills)).toHaveLength(17);
-    expect(Object.keys(skills)).toHaveLength(27);
-    const all=Object.values(skills);
+    const legacyIds=['ember','stone-sweep','spring','shell','sword-arc','shield-guard','gale-cut','river-mend','stone-aegis','piercing-lunge',...Object.keys(expandedSkills)];
+    const all=legacyIds.map(id=>skills[id]!);
+    expect(all).toHaveLength(27);
     expect(all.filter(sk=>sk.domain.startsWith('weapon:'))).toHaveLength(6);
     expect(all.filter(sk=>sk.domain.startsWith('magic:'))).toHaveLength(16);
     expect(new Set(all.filter(sk=>sk.domain.startsWith('magic:')).map(sk=>sk.domain)).size).toBe(12);

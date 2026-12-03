@@ -621,3 +621,30 @@ summary {cursor:pointer;min-height:44px;padding-block:10px;font-weight:670;color
 }
 .br-known-skills {margin-block:.4rem 1rem;padding:.25rem .65rem;border:1px solid var(--br-pale-rule);border-radius:.5rem}
 .br-known-skills>summary {min-height:44px;align-content:center;font-weight:650;cursor:pointer}
+
+.br-quality {display:inline-flex;align-items:center;gap:.3rem;font-weight:650;font-size:.78em;padding:.15em .5em;border:1px solid #a1957f;border-radius:.4em;background:#eee8d7;color:#493a2b}
+.br-quality .br-icon{width:1em;height:1em}
+.br-quality[data-quality="魔法"],.br-quality[data-quality="優良"]{color:#284e7f;background:#e6edf7;border-color:#8199bb}
+.br-quality[data-quality="稀有"]{color:#684409;background:#f9e9b9;border-color:#bd9e57}
+.br-quality[data-quality="套裝"]{color:#275e41;background:#e0efdd;border-color:#6c9b78}
+.br-quality[data-quality="傳說"],.br-quality[data-quality="獨特"]{color:#774518;background:#f6e0c2;border-color:#aa7447}
+.br-gear-slots .br-quality{display:flex;width:max-content;max-width:100%;white-space:normal}
+.br-comparison summary{min-height:44px;align-content:center;font-weight:700;cursor:pointer}
+.br-skill-library{margin-top:.7rem;padding:clamp(.5rem,2vw,1rem);border:1px solid var(--br-pale-rule);border-radius:.7rem;background:#fff9ed}
+.br-skill-library .br-tabs{margin:0}
+.br-skill-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.5rem}
+.br-skill-filters label{display:grid;gap:.2rem;min-width:0}
+.br-skill-filters :is(input,select){width:100%;min-width:0;min-height:44px;font:inherit;background:#fffdf5;color:inherit;border:1px solid #ae9977;border-radius:.45rem;padding:.25rem .55rem}
+.br-skill-count{margin:.55rem 0;font-size:.9em}
+.br-skill-entry{border-top:1px solid var(--br-pale-rule)}
+.br-skill-entry>summary{display:flex;align-items:center;gap:.45rem;min-height:48px;cursor:pointer;list-style:none;padding:.25rem .15rem;overflow-wrap:anywhere}
+.br-skill-entry>summary::after{content:'＋';margin-left:auto;padding-inline:.45rem;color:#53654b}
+.br-skill-entry[open]>summary::after{content:'−'}
+.br-skill-entry>summary small{display:block;font-size:.76em}
+.br-skill-entry>div{padding:.2rem .6rem .6rem}
+.br-skill-pages{display:flex;justify-content:space-between;gap:.4rem;padding-top:.4rem}
+.br-skill-pages button{min-height:44px}
+@media(max-width:720px){
+ .br-skill-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+ .br-skill-filters label:first-child{grid-column:1/-1}
+}

@@ -20,3 +20,16 @@
 
 ## 技能補齊美術
 17 種新增技能使用與舊圖區分的 256×256 透明 WebP，按效果設計，並非用系別通用圖冒充。原有技能素材未替換。使用 `python3 docs/art-manifest.py --verify-skills` 檢查解碼、尺寸、獨立雜湊、文字標籤及來源母圖。`art-source/skill-atlas-*.webp` 為專案原創來源，玩家包不需附母圖。
+
+## 完整遠征的書籍、裝備與技能圖
+- 16 款書封各有獨立水彩插畫；同領域的不同書名共用書封，不把複用算成新圖。
+- 30 件新增裝備底材各有獨立本機插畫，另有頭、手、鞋、護符四種通用外觀；詞綴同底材沿用該底材的圖，而非捏造新外型。
+- 新技能使用 16 領域 × 4 功能傾向的原創水彩符號圖。每張按實際技能定義組合範圍方向、目標、自身或隊友、授課階段與作用。共用母圖不宣稱每項都另畫一張；原 27 款獨立作品與檔案雜湊不變。
+- 完整素材監測：`python3 docs/art-manifest.py --verify-complete-art`。有權威技能 JSON 時，可用 `python3 art-source/build-complete-art.py --skills /path/to/skills.json` 重建。權威輸出取 `src/rules/catalog.ts` 的 `skills`。
+
+可重製的權威技能索引（開發環境）：
+
+```sh
+node --input-type=module -e "import {build} from 'esbuild'; const r=await build({stdin:{contents:\"import {skills} from './src/rules/catalog.ts'; console.log(JSON.stringify(skills));\",resolveDir:process.cwd()},bundle:true,write:false,platform:'node',format:'esm',logLevel:'silent'}); await import('data:text/javascript;base64,'+Buffer.from(r.outputFiles[0].contents).toString('base64'))" > /tmp/beyondrealm-skill-art-input.json
+python3 docs/art-manifest.py --verify-complete-art /tmp/beyondrealm-skill-art-input.json
+```

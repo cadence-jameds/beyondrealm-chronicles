@@ -17,16 +17,16 @@ describe('players can obtain and find the new skills',()=>{
    const bytes=readFileSync(new URL('../public/art/abilities/'+id+'.webp',import.meta.url));
    expect(bytes.subarray(8,12).toString(),id).toBe('WEBP');
   }
-  expect(Object.keys(skills).length).toBe(27);
-  expect(Object.values(skills).filter(a=>a.domain.startsWith('magic:'))).toHaveLength(16);
-  expect(Object.values(skills).filter(a=>a.domain.startsWith('faith:'))).toHaveLength(5);
+  expect(Object.keys(skills).length).toBe(186);
+  expect(Object.values(skills).filter(a=>a.domain.startsWith('magic:') )).toHaveLength(144);
+  expect(Object.values(skills).filter(a=>a.domain.startsWith('faith:') )).toHaveLength(36);
  });
  it('pays once, does not learn before the real 35 second deadline, then renders the preserved knowledge',()=>{
   const t=createTimeline('training-game',1234,initialGame('training-game','59'.repeat(32),{starterKit:true})),g=t.domain;
   const key={simMs:0,lane:1,commandSequence:1,effectOrdinal:0} as const;
   const ctx={...key,commandSequence:2};
   const card=()=>project(t).services!.learn!.cards.find(a=>a.id==='creek-jet')!;
-  expect(card()).toMatchObject({title:'水澗矢',section:'本鎮可研習',image:'./art/abilities/creek-jet.webp'});
+  expect(card()).toMatchObject({title:'水澗矢',section:'一般魔法',sourceKind:'mentor',image:'./art/abilities/creek-jet.webp'});
   expect(()=>startJob(g,'hero','LEARN','mirage-veil','wrong-mentor',key)).toThrow('此地導師不教授');
   const job=startJob(g,'hero','LEARN','creek-jet','real-learning',key);
   expect(g.gold).toBe(129);expect(job.finish).toBe(35000);
