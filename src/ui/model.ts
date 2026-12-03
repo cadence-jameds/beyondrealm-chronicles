@@ -1,4 +1,4 @@
-import type { BattleRecap } from '../game/battle-recap';
+import type { BattleJournalView } from '../game/battle-recap';
 /** All game data is read-only presentation of the last committed snapshot. */
 export type UiValue = null | boolean | number | string | readonly UiValue[] | { readonly [key: string]: UiValue };
 export type UiArgs = Readonly<Record<string, UiValue>>;
@@ -48,7 +48,7 @@ export interface UiGraph {
 }
 export interface UiLogEntry {
  readonly id: string; readonly time: string; readonly text: string; readonly kind: 'explore' | 'battle' | 'return' | 'world' | 'loot';
- readonly battleRecap?: BattleRecap; readonly detail?: readonly string[]; readonly tactics?: readonly string[];
+ readonly battleRecap?: BattleJournalView; readonly detail?: readonly string[]; readonly tactics?: readonly string[];
 }
 export interface UiArchive extends UiCard { readonly entries: readonly UiLogEntry[] }
 export interface UiTrip {

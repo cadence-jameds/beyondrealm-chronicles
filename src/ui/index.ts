@@ -1,4 +1,5 @@
 import './style.css';
+import {battleStory,battleSeconds} from './battle-story';
 import { bindFields, breakdown, localStamp, range, readPreferences } from './planning';
 import type { GameView, Service, UiAction, UiArgs, UiArchive, UiCard, UiDestination, UiFact, UiField, UiFormation, UiGraph, UiLogEntry, UiPerson, UiPlanPreview, UiPort, UiRoute, UiShop, UiTrip, UiValue } from './model';
 export * from './model';
@@ -31,7 +32,7 @@ const iconPaths: Readonly<Record<string,string>> = {
  learn:'m3 19 7-7m4-4 7-7m-1 10-5-1-1-5m-4 6 4 4m-3 5 2 2m5-9 3 3',
  more:'M5 12h1m5 0h2m5 0h1'
 };
-const kinds: Readonly<Record<UiLogEntry['kind'], string>> = {explore:'探索',battle:'遭遇',return:'返程',world:'紀事',loot:'物資'};
+const kinds: Readonly<Record<UiLogEntry['kind'], string>> = {explore:'探索',battle:'戰鬥',return:'返程',world:'紀事',loot:'物資'};
 const nodeStates: Readonly<Record<string,string>> = {known:'已知',discovered:'已發現',clue:'已確認線索',surveyed:'已勘察',completed:'已完成'};
 const esc = (x: unknown):string => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ?? c));
 const int = (n:number,min=0,max=100):number => Number.isFinite(n)?Math.max(min,Math.min(max,n)):min;
@@ -137,15 +138,30 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  function log(entries:readonly UiLogEntry[],cut=entries.length):string {
   const visible=entries.slice(0,cut);
   if(!visible.length)return empty('沒有符合條件的日誌。');
-  const outcome={WON:'獲勝',RETREAT:'撤退',PROTECTED_RECOVERY:'獲救返城'};
-  const labels:Record<string,string>={STARTED:'開始',HIT:'命中',MOVED:'移動',RECOVERED:'恢復',DOWNED:'倒下',MISSED:'落空'};
   return `<ol class="br-log">${visible.map(l=>{
-   const battle=l.battleRecap;
-   const enemies=battle?.enemies.map(x=>x.name+(x.count>1?' ×'+x.count:'')).join('、');
-   return `<li class="log-${cls(l.kind)} ${battle?'has-recap':''}"><div class="br-log-meta"><time>${esc(l.time)}</time><span>${battle?'戰鬥':kinds[l.kind]}</span></div>${battle?`<div class="br-recap-title"><strong>遭遇 ${esc(enemies||'未記錄對手')}</strong><span class="br-recap-outcome ${battle.outcome==='WON'?'is-win':''}">${outcome[battle.outcome]}</span></div><p class="br-caption">${esc(l.text)} · 戰鬥 ${Math.max(0,Math.round(battle.elapsedMs/1000))} 秒</p><ul class="br-recap-party">${battle.members.map(m=>`<li>${esc(m.name)} <strong>${esc(m.hp)}／${esc(m.maxHP)} HP</strong>${m.downed?'<span>曾倒下</span>':''}</li>`).join('')}</ul>`:`<p>${esc(l.text)}</p>`}${battle||l.detail?.length||l.tactics?.length?`<details data-log-id="${esc(l.id)}"><summary>${battle?'逐步戰報（'+battle.actions.length+' 筆）':'查看詳細紀錄'}</summary>${battle?`<ol class="br-recap-steps">${battle.actions.map(e=>{
-    const fact=[e.damage!==undefined?'傷害 '+e.damage:null,e.absorbed!==undefined?'吸收 '+e.absorbed:null,e.healed!==undefined?'回復 '+e.healed:null,e.mpCost!==undefined?'消耗 '+e.mpCost+' MP':null,e.exp!==undefined?'經驗 +'+e.exp:null].filter(Boolean).join(' · ');
-    return `<li><small>+${esc(Math.max(0,e.elapsedMs/1000).toFixed(1))} 秒 ${esc(labels[e.kind]??'')}</small><div><strong>${esc(e.actor)}</strong>${e.skill?' · '+esc(e.skill):''}${e.target?' → '+esc(e.target):''}</div><p>${esc(e.detail)}${fact?' · '+esc(fact):''}</p>${e.tacticTrace?.length?`<details><summary>戰術判斷</summary><ul>${e.tacticTrace.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></details>`:''}</li>`;
-   }).join('')}</ol>`:l.detail?.length?`<h4>逐步戰報</h4><ol>${l.detail.map(line=>`<li>${esc(line)}</li>`).join('')}</ol>`:''}${!battle&&l.tactics?.length?`<h4>戰術分析</h4><ul>${l.tactics.map(line=>`<li>${esc(line)}</li>`).join('')}</ul>`:''}</details>`:''}</li>`;
+   const b=l.battleRecap;
+   const stamp=`<div class="br-log-meta"><time>${esc(l.time)}</time><span>${b?'戰鬥':kinds[l.kind]}</span></div>`;
+   if(!b)return `<li class="log-${cls(l.kind)}">${stamp}<p>${esc(l.text)}</p>${l.detail?.length||l.tactics?.length?`<details data-log-id="${esc(l.id)}"><summary>查看詳細紀錄</summary>${l.detail?.length?`<ol>${l.detail.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`:''}${l.tactics?.length?`<h4>戰術分析</h4><ul>${l.tactics.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</details>`:''}</li>`;
+   const story=battleStory(b),t=story.stats;
+   const enemies=b.enemies.map(x=>x.name+' ×'+x.count).join('、');
+   const row=(x:typeof story.activity[number],full:boolean)=>`<li class="br-beat is-${cls(x.tone)}"><div class="br-beat-meta"><time>+${esc(x.at)}</time><span>${esc(x.label)}</span></div><p>${esc(x.text)}</p>${x.facts.length?`<small>${esc(x.facts.join(' ・ '))}</small>`:''}${full&&x.tactics?.length?`<details data-log-id="trace:${esc(x.id)}"><summary>為什麼選這一招</summary><ul>${x.tactics.map(line=>`<li>${esc(line)}</li>`).join('')}</ul></details>`:''}</li>`;
+   const title=story.active?'戰鬥正在發生':'這一戰的關鍵時刻';
+   const stats=[
+    ...(t.dealt?[{label:'打掉敵人生命',value:t.dealt}]:[]),
+    ...(t.taken?[{label:'隊伍承傷',value:t.taken}]:[]),
+    ...(t.heal?[{label:'戰技治療',value:'+'+t.heal+' HP'}]:[]),
+    ...(t.shield?[{label:'結界吸收',value:t.shield}]:[]),
+    ...(t.blocks?[{label:'隊伍格擋',value:t.blocks+' 次'}]:[]),
+    ...(t.exp?[{label:'本戰隊伍經驗',value:'+'+t.exp}]:[]),
+   ];
+   return `<li class="log-battle has-recap br-story-card ${story.active?'is-active':b.outcome==='WON'?'is-victory':'is-retreat'}">${stamp}
+    <header class="br-recap-title"><strong>遭遇 ${esc(enemies||'未記錄對手')}</strong><span class="br-recap-outcome ${b.outcome==='WON'?'is-win':''}">${esc(story.outcome)}</span></header>
+    <p class="br-caption">${esc(l.text)} ・ ${story.active?'交戰已過':'交戰耗時'} ${esc(battleSeconds(b.elapsedMs))}</p>
+    ${story.moments.length?`<section class="br-beat-box"><h3>${title}</h3><ol class="br-beat-flow">${story.moments.map(x=>row(x,false)).join('')}</ol></section>`:`<p class="br-caption">${story.active?'雙方剛照面，已發生的行動會記在這裡。':'這場的舊紀錄沒有足夠資料整理關鍵時刻。'}</p>`}
+    <ul class="br-recap-party" aria-label="${story.active?'隊員目前狀況':'隊員打完這一戰時的狀況'}">${story.party.map(m=>`<li>${esc(m.name)} <strong>${m.hp}／${m.maxHp} HP</strong>${m.missing?`<span class="br-injury">失蹤</span>`:m.injury&&m.injury!=='無傷勢'?`<span class="br-injury">${esc(m.injury)}</span>`:''}${m.downed?'<span>曾倒下</span>':''}</li>`).join('')}</ul>
+    ${stats.length?`<div class="br-battle-tally">${facts(stats)}</div>`:''}
+    <details data-log-id="${esc(l.id)}"><summary>逐步戰報（${b.actions.length} 筆）</summary><p class="br-caption">照實發生的順序。每招的傷害、治療、格擋和耗魔都在這裡。</p><ol class="br-recap-steps">${story.activity.map(x=>row(x,true)).join('')}</ol></details>
+    </li>`;
   }).join('')}</ol>`;
  }
  function title():string {
@@ -344,10 +360,15 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
     `<section class="br-standby">${scene(model.town?.art,'隊伍在城鎮待命')}<div class="br-folio-sheet"><p class="br-kicker">尚未出征</p><h2>遠征手札等著寫下新一頁</h2><p>${esc(model.prep?.description??'先準備隊伍及物資，再挑選下一站。')}</p><div class="br-actions">${model.prep?planButton():''}${nav('party','管理隊伍','party')}${nav('map','查看地圖','map')}</div></div></section>`;
   }
   const partyCards=t.partyIds.flatMap(id=>model.people?.filter(p=>p.id===id)??[]);
+  const live=t.recent.find(e=>e.battleRecap?.outcome==='ACTIVE')?.battleRecap;
+  const latest=live?battleStory(live).last:undefined;
+  const liveNames=live?.enemies.map(e=>e.name+' ×'+e.count).join('、');
+  const liveLead=live?`<div class="br-live-combat"><strong>正在交戰：${esc(liveNames)}</strong><p>${esc(latest?.text??'雙方剛照面，等第一招分出結果。')}</p>${nav('journal','讀戰鬥紀錄','journal')}</div>`:'';
   return heading(t.title)+`<div class="br-trip"><section class="br-folio-sheet br-trip-story">`+
    `<div class="br-active-ribbon"><p class="br-kicker">正在書寫 · 遠征手札</p><h2>${esc(t.status)}</h2><p>${icon('map')} ${esc(t.location)}　${icon('clock')} 已過 ${esc(t.elapsed)}</p></div>`+
    (t.returnReason?`<p class="br-warning">${esc(t.returnReason)}</p>`:'')+
-   (t.activity?`<p>${esc(t.activity)}</p>`:'')+
+   liveLead+
+   (!live&&t.activity?`<p>${esc(t.activity)}</p>`:'')+
    scene(t.art,'目前地點的水彩插畫')+
    (t.progress===undefined?'':`<label class="br-work">${esc(t.progressLabel??'目前進度')}<progress max="100" value="${int(t.progress)}"></progress></label>`)+
    (t.danger?`<p class="br-warning">${esc(t.danger)}</p>`:'')+
@@ -362,7 +383,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const selected=archives.find(x=>x.id===archiveId)??(!active?archives[0]:undefined);
   const entries=[...(selected?.entries??active?.recent??[])].reverse().filter(x=>logFilter==='all'||x.kind===logFilter);
   const archiveButton=(x:UiArchive)=>`<button data-archive="${esc(x.id)}" data-focus-key="archive:${esc(x.id)}" aria-pressed="${selected?.id===x.id}">${esc(x.title)}${x.subtitle?`<small>${esc(x.subtitle)}</small>`:''}</button>`;
-  return heading('遠征日誌','先讀探索概要，需要時再展開逐步戰報與戰術分析。')+`<div class="br-columns"><section class="br-panel br-journal-archive"><details data-log-id="journal:archive"><summary>切換遠征紀錄${archives.length?`（${archives.length} 趟已完成）`:''}</summary><div class="br-archive">${active?`<button data-archive="" aria-pressed="${!selected}">進行中的遠征</button>`:''}${archives.map(archiveButton).join('')}${!active&&!archives.length?empty('完成第一趟遠征後，紀錄就會出現在這裡。'):''}</div></details></section>${panel(selected?.title??'目前遠征',`<label class="br-filter">篩選 <select aria-label="篩選日誌" data-filter data-focus-key="journal:filter"><option value="all">所有紀錄</option>${Object.entries(kinds).map(([id,label])=>`<option value="${id}" ${logFilter===id?'selected':''}>${label}</option>`).join('')}</select></label>${log(entries,logLimit)}${entries.length>logLimit?'<button class="br-subtle" data-ui="more-log">載入更多紀錄</button>':''}`)}`+(model.chronicle?.length?panel('永久紀事',cards(model.chronicle,'')):'')+'</div>';
+  return heading('遠征日誌','先讀冒險經過與戰局的轉折；想知道每一招怎麼打，再展開逐步戰報。')+`<div class="br-columns"><section class="br-panel br-journal-archive"><details data-log-id="journal:archive"><summary>切換遠征紀錄${archives.length?`（${archives.length} 趟已完成）`:''}</summary><div class="br-archive">${active?`<button data-archive="" aria-pressed="${!selected}">進行中的遠征</button>`:''}${archives.map(archiveButton).join('')}${!active&&!archives.length?empty('完成第一趟遠征後，紀錄就會出現在這裡。'):''}</div></details></section>${panel(selected?.title??'目前遠征',`<label class="br-filter">篩選 <select aria-label="篩選日誌" data-filter data-focus-key="journal:filter"><option value="all">所有紀錄</option>${Object.entries(kinds).map(([id,label])=>`<option value="${id}" ${logFilter===id?'selected':''}>${label}</option>`).join('')}</select></label>${log(entries,logLimit)}${entries.length>logLimit?'<button class="br-subtle" data-ui="more-log">載入更多紀錄</button>':''}`)}`+(model.chronicle?.length?panel('永久紀事',cards(model.chronicle,'')):'')+'</div>';
  }
  function page():string {
   if(route==='town')return town();

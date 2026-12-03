@@ -7,6 +7,7 @@ import {attributeKeys,equipment,injuryWarning,maxHP,maxMP,nextLevelExp,skills,ta
 import {CONTENT,HERO,ITEMS,MONSTERS,QUESTS,RECRUITS,VERSION} from './content';
 import {capacity,showTime,weight,rescueReserve} from './simulation';
 import {count,evidenceCount,goodsIn,quote,currentTown,homeOf,localJobs,ownStock,townCount,merchandise,sellPrice,type Game,type Item} from './town';
+import {buildBattleJournal} from './battle-recap';
 import {timing,range} from './planning';
 import {localStamp} from '../ui/planning';
 import {findWorldRoute,journeyPosition,known,REGIONAL_INFO,TOWNS,WORLD_EDGES,WORLD_NODES,isTown,isRegion,worldNode,type RegionId} from './world';
@@ -207,6 +208,13 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
   const grid=Array.from({length:9},(_,i)=>x.plan.formationSnapshot.find(p=>p.row*3+p.column===i)?.characterId??null);
   const segment=x.segment;
   const transit=worldTransitAt(x,sim);
+  const currentBattle=g.battle?.status==='ACTIVE'?g.battle:null;
+  const encountered=x.activeEncounter?MONSTERS[x.activeEncounter.monster]:undefined;
+  const existing=g.logs.filter(l=>!g.storyExpedition||!l.text.match(/^(隊伍遭遇魔物，勘查暫停。|隊伍結束交戰。)$/));
+  const battleInProgress:import('../ui/model').UiLogEntry|undefined=currentBattle?{
+   id:currentBattle.id+':recap',time:showTime(currentBattle.startedAt),kind:'battle',text:(n?.name??'探索途中')+'・交戰中',
+   battleRecap:buildBattleJournal(currentBattle,encountered?{enemyName:encountered.name}:undefined),
+  }:undefined;
   const place=transit?([transit.at,...(transit.at===transit.next?[]:[transit.next])].map(id=>worldNode(id)?.name??id).join(' → ')):segment?.to==='town'?`前往 ${TOWNS[isTown(x.plan.originTownId)?x.plan.originTownId:town].name}`:n?.name??REGIONAL_INFO[id].name+'外圍路線';
   trip={title:REGIONAL_INFO[id].name,status:x.retreatLocked?'強制撤退／'+activeName[x.status]:activeName[x.status],elapsed:showTime(Math.max(0,sim-x.plan.departureSimMs)),location:place,
    art:scene(n?.id==='mine.n01'?'mine-entry':n?.art==='mine-lift'?g.facts.ElevatorRepaired?'lift-repaired':'lift-broken':n?.art??REGIONAL_INFO[id].art),
@@ -214,7 +222,7 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
    progressLabel:segment?'本段路程':x.status==='EXPLORING'?'本節點勘查':undefined,activity:activeName[x.status],danger:REGIONAL_INFO[id].hazard,timing:estimate.timing,returnPath:estimate.path,
    returnReason:x.abortReason?reason[x.abortReason]:x.blockedReason??undefined,partyIds:x.plan.partyCharacterIds,
    supply:[{label:'在途負重',value:`${weight(g,x.plan.expeditionId)} / ${capacity(g)} g`},{label:'護送預留',value:`${rescueReserve(g)} g`},{label:'乾糧',value:count(g,'EXPEDITION_SUPPLY','ration',x.plan.expeditionId)},{label:'繃帶',value:count(g,'EXPEDITION_SUPPLY','bandage',x.plan.expeditionId)},{label:'未入庫貨物',value:goodsIn(g,'EXPEDITION_CARGO',undefined,x.plan.expeditionId).map(i=>ITEMS[i.definition]!.name+' ×'+i.quantity).join('、')||'無'}],
-   formation:{slots:grid},recent:g.logs.slice(-24),safeReturn:act('safe-return','請求安全返程',{expedition:x.plan.expeditionId},{confirm:'停止新深入目標。隊伍會等到可轉向的位置再沿實體路線返城。',danger:true,disabledReason:x.retreatLocked?'已進入強制返城':x.returnRequested?'已接收返程請求':undefined})};
+   formation:{slots:grid},recent:[...existing.slice(battleInProgress?-23:-24),...(battleInProgress?[battleInProgress]:[])],safeReturn:act('safe-return','請求安全返程',{expedition:x.plan.expeditionId},{confirm:'停止新深入目標。隊伍會等到可轉向的位置再沿實體路線返城。',danger:true,disabledReason:x.retreatLocked?'已進入強制返城':x.returnRequested?'已接收返程請求':undefined})};
  }else if(j){
   const a=journeyPosition(j,sim),anchor=t.trustedWallUtcMs+(j.arrivesAt-t.admittedTargetSimMs);
   trip={title:`前往 ${TOWNS[j.to].name}`,status:'城鎮間旅行',elapsed:showTime(Math.max(0,sim-j.departedAt)),location:worldNode(a.at)?.name??TOWNS[j.from].name,art:scene(worldNode(a.at)?.art??townDef.art),progress:a.progress,progressLabel:'本段路程',activity:'沿已確認的舊道步行',partyIds:j.party,recent:[],returnPath:j.route.nodes.slice(j.route.nodes.indexOf(a.at)).map(n=>worldNode(n)!.name),timing:{departedAtUtcMs:t.trustedWallUtcMs+j.departedAt-t.admittedTargetSimMs,remaining:range(a.remainingMs),...(t.pendingTimeDecision?{uncertainty:'等待確認時鐘'}:{eta:range(anchor)})}};

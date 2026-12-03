@@ -1,5 +1,5 @@
 /**
- * Actual delivered v0.1 or v0.2 production Worker and browser IDB compatibility exercise.
+ * Actual delivered v0.1–v0.3 production Worker and browser IDB compatibility exercise.
  * BRC_OLD_DIST: extracted delivered v0.1 ZIP's game directory.
  * BRC_NEXT_DIST: optional v0.2 production dist.
  * BRC_LEGACY_FIXTURES: output directory; all writes here are QA-only.
@@ -16,6 +16,7 @@ const NEXT=process.env.BRC_NEXT_DIST?path.resolve(process.env.BRC_NEXT_DIST):nul
 const baselines={
  '0.1.0-prototype':{commit:'116270f007fb0733ec89f2917c6701e31e46e5ec',worker:'7dacb5c3a49423105e4347dc4beec9cb538b8dd8369cdfed982585e9dfe3a838',schema:'record-v1-prototype',label:'v0.1'},
  '0.2.0-prototype':{commit:'3cb7fd045708d3c8ae2540cebf3f52cee2404c91',worker:'25df03e9620f1fd6994061615d87b9cd408d8193f88f7ad4324df7044c8ffbe6',schema:'record-v2-prototype',label:'v0.2'},
+ '0.3.0-prototype':{commit:'df9e4859cfdd83acf09c4290a00f64b2981ed233',worker:'27418d7b3a1febb4246c70177041ce129e55eb6d95566016d4da6ee5c676364a',schema:'record-v2-prototype',label:'v0.3'},
 };
 const WALL=1767340800000, FINAL_AT=WALL+8*3600000;
 const PROFILE='isekai-beyondrealm-prototype-v1', SLOT='slot-01';
@@ -129,7 +130,7 @@ try {
  await makeWorker(p,old,WALL);
  await waitGood(cmd(p,'new-game'));
  await waitGood(cmd(p,'recruit',{offer:'recruit.ren'}));
- await waitGood(cmd(p,'depart',{...(spec.label==='v0.2'?{region:'mine'}:{}),depth:'2',route:'LEFT',purpose:'EXPLORE',policy:'STANDARD',cargo:'KEEP_ALL_IF_FITS',rations:4,bandages:1,potions:0,tools:0,shortcut:false}));
+ await waitGood(cmd(p,'depart',{...(spec.label!=='v0.1'?{region:'mine'}:{}),depth:'2',route:'LEFT',purpose:'EXPLORE',policy:'STANDARD',cargo:'KEEP_ALL_IF_FITS',rations:4,bandages:1,potions:0,tools:0,shortcut:false}));
  let traveling=await read(p);
  assert.ok(active(traveling));
  if(!active(traveling).currentEdgeId){

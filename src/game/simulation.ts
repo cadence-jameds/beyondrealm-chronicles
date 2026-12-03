@@ -118,18 +118,29 @@ function applyTransition(g:Game,t:Transition,k:LogicalOrderKey,source:string){
    discardOverload(g,order,e.id);
    break;
   case 'RECOVERY':
+   const writeStory=g.storyExpedition===t.state.plan.expeditionId;
    if(e.mode==='POTION'){
     const target=e.characterIds.map(id=>g.characters[id]).filter((c):c is NonNullable<typeof c>=>!!c&&c.lifeState==='ALIVE'&&c.currentHP>0).sort((a,b)=>a.currentHP*maxHP(b)-b.currentHP*maxHP(a)||(a.id<b.id?-1:1))[0];
-    if(target)target.currentHP=Math.min(maxHP(target),target.currentHP+30);
+    if(target){
+     const before=target.currentHP;target.currentHP=Math.min(maxHP(target),target.currentHP+30);
+     if(writeStory&&target.currentHP>before)log(g,e.id+':recovery',e.at,`${target.name} 在途中喝下回復藥水，回復 ${target.currentHP-before} 點生命（${before} → ${target.currentHP}／${maxHP(target)}）。`,'explore');
+    }
     break;
    }
+   const restored:string[]=[];
    for(const id of e.characterIds){
     const c=g.characters[id];if(!c||c.lifeState!=='ALIVE')continue;
+    const hp=c.currentHP,mp=c.currentMP;
     if(e.mode==='FIELD_MP'){c.currentMP=Math.min(maxMP(c),c.currentMP+1);continue;}
     if(e.mode==='REST'){c.currentHP=Math.min(maxHP(c),c.currentHP+6);c.currentMP=Math.min(maxMP(c),c.currentMP+5);}
     else if(e.mode==='PROTECTED'){if(c.protagonist)c.currentHP=Math.max(c.currentHP,1);}
     else c.currentHP=Math.max(c.currentHP,1);
-   }break;
+    if(writeStory&&(c.currentHP>hp||c.currentMP>mp)){
+     restored.push(c.name+[c.currentHP>hp?`回復 ${c.currentHP-hp} 點生命（現有 ${c.currentHP}／${maxHP(c)}）`:null,c.currentMP>mp?`回復 ${c.currentMP-mp} 點魔力`:null].filter(Boolean).join('、'));
+    }
+   }
+   if(restored.length)log(g,e.id+':recovery',e.at,(e.mode==='REST'?'隊伍停下休整。':'隊員傷勢暫時穩定。')+restored.join('；')+'。',e.mode==='REST'?'explore':'return');
+   break;
   case 'START_BATTLE':{
    const encounter=e.encounter,m=MONSTERS[encounter.monster];requireRule(m,'遭遇資料未釘選');
    if(t.state.plan.regionId){
@@ -171,7 +182,7 @@ function applyTransition(g:Game,t:Transition,k:LogicalOrderKey,source:string){
    }
    record(g,'settlement',source,s.expeditionId,order,s.expeditionId);
    const report:GameReport={...s,returned,lost,logs:[...g.logs]};
-   g.settlement=report;g.archive=[report,...g.archive].slice(0,20);g.active=null;g.battle=null;g.logs=[];delete g.reportExpedition;
+   g.settlement=report;g.archive=[report,...g.archive].slice(0,20);g.active=null;g.battle=null;g.logs=[];delete g.reportExpedition;delete g.storyExpedition;
    break;}
   }
  }
@@ -195,7 +206,7 @@ function onBattle(g:Game,order:LogicalOrderKey,source:string){
  if(next.status!=='ACTIVE'&&g.active){
   if(g.reportExpedition===x.plan.expeditionId){
    const observed=x.activeEncounter?MONSTERS[x.activeEncounter.monster]:undefined;
-   const recap=buildBattleRecap(next,observed?{enemyName:observed.name}:undefined);
+   const recap=buildBattleRecap(next,observed?{enemyName:observed.name}:undefined,g.storyExpedition===x.plan.expeditionId);
    if(recap){
     const place=x.currentNodeId?graphNode(x.currentNodeId).name:'探索途中';
     const result=recap.outcome==='WON'?'取勝':recap.outcome==='RETREAT'?'撤離戰場':'緊急救援';
@@ -284,7 +295,7 @@ export const reducers:Reducers<Game>={
       routePreference:guardedValue(asStr(a.route),['LEFT','MIDDLE','RIGHT']) as RoutePreference,explorationPurpose:guardedValue(asStr(a.purpose),['RESOURCE','EXPLORE','CHALLENGE']) as Purpose,
       explorationPolicy:guardedValue(asStr(a.policy),['BREAKTHROUGH','STANDARD','THOROUGH']) as Policy,cargoPolicy:guardedValue(asStr(a.cargo),['KEEP_ALL_IF_FITS','PRIORITIZE_VALUABLE','PRIORITIZE_MISSION','RETURN_WHEN_FULL']) as CargoPolicy,
       useShortcut:a.shortcut===true,supplyManifestIds:supplies.map(i=>i.id),formationSnapshot:p,loadoutSnapshot:Object.fromEntries(p.map(s=>[s.characterId,Object.values(g.characters[s.characterId]!.equipped)])),tacticSnapshot:g.tactic},context(g).facts);
-    g.active=depart(plan);if(region)g.reportExpedition=expeditionId;g.settlement=null;g.logs=[];log(g,source,k.simMs,region?`隊伍離開 ${TOWNS[town].name}，前往 ${REGIONAL_INFO[dest].name}。`:'隊伍已離開苔橋鎮，沿山徑前往礦坑。','explore');
+    g.active=depart(plan);if(region){g.reportExpedition=expeditionId;g.storyExpedition=expeditionId;}g.settlement=null;g.logs=[];log(g,source,k.simMs,region?`隊伍離開 ${TOWNS[town].name}，前往 ${REGIONAL_INFO[dest].name}。`:'隊伍已離開苔橋鎮，沿山徑前往礦坑。','explore');
     record(g,'depart',source,expeditionId,k);events=planEvents(g,source);message='遠征已出發';break;}
    case 'safe-return':{
     const x=g.active;requireRule(x&&x.plan.expeditionId===asStr(a.expedition),'這趟遠征已經結束');

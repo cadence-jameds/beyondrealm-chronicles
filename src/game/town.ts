@@ -19,7 +19,7 @@ export type Game={
  townId?:TownId;residences?:Record<string,TownId>;journey?:Journey;
  tacticConfig?:Record<string,Record<string,{condition:'ALWAYS'|'SELF_HP_BELOW'|'ALLY_HP_BELOW'|'MP_AT_LEAST'|'ENEMY_COUNT_AT_LEAST';value:number;target:'FIRST'|'LOWEST_HP'|'CLOSEST'}>>;
  memories?:Record<string,string[]>;
- starterKit?:true; reportExpedition?:string;
+ starterKit?:true; reportExpedition?:string; storyExpedition?:string;
  receipts:Record<string,Receipt>;active:Expedition|null;battle:BattleState|null;logs:UiLogEntry[];archive:GameReport[];settlement:GameReport|null;
 };
 export function requireRule(condition:unknown,reason:string):asserts condition{if(!condition)throw Error(reason);}

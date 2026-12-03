@@ -3,7 +3,16 @@ import {skills} from '../rules/catalog';
 import {monsterSkills} from '../rules/monsters';
 import {maxHP} from '../rules/character';
 
+export type BattleSide = 'party'|'enemy'|'expedition';
+export type BattleTechnique = 'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD';
 export type BattleRecapAction = {
+  actorSide?: BattleSide;
+  targetSide?: BattleSide;
+  technique?: BattleTechnique;
+  startedTarget?: string;
+  barrier?: number;
+  intercepted?: boolean;
+  missed?: boolean;
   id: string;
   elapsedMs: number;
   actor: string;
@@ -46,12 +55,22 @@ export type BattleRecap = {
  * No snapshots or synthetic events are written for old completed reports. For an older
  * in-progress fight its persisted combat members/logs are still sufficient to build it.
  */
+export type BattleJournalView = Omit<BattleRecap,'outcome'> & {outcome:BattleState['status']};
+
 export function buildBattleRecap(
-  battle: BattleState,
-  encounter?: {enemyName: string},
+  battle: BattleState, encounter?: {enemyName: string}, enrich = true,
 ): BattleRecap | undefined {
   if (battle.status === 'ACTIVE') return undefined;
+  return {...buildBattleJournal(battle,encounter,enrich),outcome:battle.status};
+}
+
+/** A read-only view of committed actions only (in-progress views are never persisted as results). */
+export function buildBattleJournal(
+  battle: BattleState, encounter?: {enemyName: string}, enrich = true,
+): BattleJournalView {
   const partyIds = new Set(battle.party.map(member => member.character.id));
+  const enemyIds = new Set(battle.enemies.map(member=>member.character.id));
+  const sideOf=(id:string):BattleSide|undefined=>partyIds.has(id)?'party':enemyIds.has(id)?'enemy':id==='expedition'?'expedition':undefined;
   const names = new Map([...battle.party, ...battle.enemies].map(({character}) => [character.id, character.name]));
   const describe = (id: string) => names.get(id) ?? (id === 'expedition' ? '遠征隊' : '未記錄的參戰者');
   const counts = new Map<string, number>();
@@ -60,9 +79,11 @@ export function buildBattleRecap(
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   const attackName = new Map<string, string>();
+  const announcedTargets = new Map<string,string>();
   for (const event of battle.logs) {
+    if(event.kind==='STARTED'&&event.token&&event.target)announcedTargets.set(event.token,event.target);
     // Natural attacks can have an encounter-specific name, not just「普通攻擊」.
-    if (event.kind === 'STARTED' && event.skillId === 'basic' && event.token && event.detail.startsWith('開始')) {
+    if (event.kind === 'STARTED' && (event.skillId === 'basic'||enrich&&event.skillId==='attack') && event.token && event.detail.startsWith('開始')) {
       attackName.set(event.token, event.detail.slice(2));
     }
   }
@@ -70,12 +91,21 @@ export function buildBattleRecap(
   const actions = battle.logs.map((event): BattleRecapAction => {
     const {id, kind, detail, at, target, skillId, runner, damage, absorbed, healed, mpCost,
       targetHP, actorMP, exp, tacticTrace, token} = event;
-    const skill = skillId && (
-      (Object.hasOwn(skills, skillId) ? skills[skillId]?.name : undefined) ??
-      (Object.hasOwn(monsterSkills, skillId) ? monsterSkills[skillId as keyof typeof monsterSkills]?.name : undefined) ??
-      (skillId === 'basic' ? attackName.get(token ?? '') ?? '普通攻擊' : skillId === 'move' ? '調整站位' : skillId === 'wait' ? '防守等待' : undefined)
-    );
+    const definition=skillId&&(Object.hasOwn(skills,skillId)?skills[skillId]:Object.hasOwn(monsterSkills,skillId)?monsterSkills[skillId as keyof typeof monsterSkills]:undefined);
+    const basic=skillId==='basic'||enrich&&skillId==='attack';
+    const attackToken=kind==='BLOCK'&&token?token.split(':hit:')[0]:token;
+    const skill = skillId && (definition?definition.name:
+      basic ? attackName.get(attackToken ?? '') ?? '普通攻擊' : skillId === 'move' ? '調整站位' : skillId === 'wait' ? '防守等待' : undefined);
+    const actorSide=sideOf(runner), targetSide=target?sideOf(target):undefined;
+    const started=token?announcedTargets.get(token):undefined;
+    const technique=definition?definition.kind:basic?'PHYSICAL':undefined;
     return {
+      ...(enrich&&actorSide?{actorSide}:{}),...(enrich&&targetSide?{targetSide}:{}),
+      ...(enrich&&technique?{technique}:{}),
+      ...(enrich&&kind==='RESOLVED'&&started&&started!==target?{startedTarget:describe(started)}:{}),
+      ...(enrich&&kind==='RESOLVED'&&definition&&definition.kind==='WARD'?{barrier:definition.power}:{}),
+      ...(enrich&&kind==='HIT'&&detail.includes('掩護攔截')?{intercepted:true}:{}),
+      ...(enrich&&kind==='HIT'&&detail.includes('未命中')?{missed:true}:{}),
       id, elapsedMs: at - battle.startedAt, actor: describe(runner), kind,
       detail: kind === 'MOVED' && !partyIds.has(runner) ? '調整站位。' : detail,
       ...(target === undefined ? {} : {target: describe(target)}),

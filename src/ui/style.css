@@ -553,3 +553,30 @@ summary {cursor:pointer;min-height:44px;padding-block:10px;font-weight:670;color
 .br-market-filter label{display:grid;gap:4px;font-size:.9rem;min-width:0}
 .br-market-filter input,.br-market-filter select{width:100%;min-height:44px;border:1px solid #bdaa89;border-radius:8px;background:#fff8ea;color:inherit;padding:5px 8px;font:inherit}
 .br-market-specs>summary{min-height:34px;display:flex;align-items:center;cursor:pointer;color:var(--ink, #443523);font-weight:600}
+
+.br-story-card .br-beat-box{margin:.65rem 0; padding:.65rem .65rem .35rem;border:1px solid #cab591;border-radius:.6rem;background:#fffaee}
+.br-story-card .br-beat-box h3{font-weight:750;font-size:1rem;margin:0 .1rem .4rem;color:#634324}
+.br-story-card .br-beat-flow{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
+.br-story-card .br-beat{border-inline-start:3px solid #9d8862;padding:.4rem .55rem;margin:0;overflow-wrap:anywhere}
+.br-story-card .br-beat p{margin:.1rem 0;line-height:1.52}
+.br-story-card .br-beat.is-attack{border-color:#976742}
+.br-story-card .br-beat.is-danger,.br-story-card .br-beat.is-rescue{border-color:#9e4436}
+.br-story-card .br-beat.is-heal{border-color:#3d7253}
+.br-story-card .br-beat.is-ward{border-color:#56717e}
+.br-beat-meta{display:flex;align-items:center;gap:.4rem;font-size:.78rem;color:#675439}
+.br-beat-meta span{background:#eee2ce;padding:.1rem .4rem;border-radius:.3rem;color:#654620;font-weight:700}
+.br-beat.is-danger .br-beat-meta span,.br-beat.is-rescue .br-beat-meta span,.br-injury{color:#7b332d;background:#f2dcd0}
+.br-beat.is-heal .br-beat-meta span{color:#285640;background:#e0edda}
+.br-beat.is-ward .br-beat-meta span{color:#284d62;background:#dfe9ea}
+.br-story-card .br-recap-steps{list-style:none;padding-inline-start:0;display:grid;gap:.4rem}
+.br-story-card .br-recap-steps .br-beat{background:rgba(255,252,242,.7);border-radius:.3rem}
+.br-story-card .br-recap-party .br-injury{padding:.1rem .3rem;border-radius:.25rem}
+.br-battle-tally .br-facts{margin:.35rem 0;gap:.3rem}
+.br-story-card.is-active .br-recap-outcome{background:#e8e9d4;color:#4d543b}
+
+.br-live-combat{border-inline-start:4px solid #955341;background:#fff5df;border-radius:.5rem;margin:.6rem 0;padding:.65rem .8rem}
+.br-live-combat p{margin:.25rem 0;line-height:1.55}
+.br-live-combat .br-nav{margin-top:.25rem;min-height:40px}
+
+.view-journal .br-filter{white-space:nowrap}
+.view-journal .br-filter select{min-width:0}
