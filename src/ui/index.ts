@@ -60,6 +60,16 @@ const nav = (route:UiRoute,label:string,glyph='compass',style='',selected=false)
 export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  root.classList.add('br-app');
  const stage=document.createElement('div');stage.className='br-stage';root.replaceChildren(stage);
+ // Fixed mobile bars can grow with text scaling, translations and safe areas.
+ const mobileMeasure=new ResizeObserver(()=>{
+  const nav=stage.querySelector<HTMLElement>('.br-main-nav');
+  const footer=stage.querySelector<HTMLElement>('.br-plan-footer.is-final');
+  const navHeight=nav&&getComputedStyle(nav).position==='fixed'?nav.offsetHeight:0;
+  const reviewHeight=footer&&getComputedStyle(footer).position==='fixed'?footer.offsetHeight:0;
+  root.style.setProperty('--br-phone-nav-height',navHeight+'px');
+  root.style.setProperty('--br-phone-review-height',reviewHeight+'px');
+ });
+
  let model:GameView={version:'',phase:'loading'}, route:UiRoute='town', previousPhase:GameView['phase']='loading';
  let selectedPerson:string|undefined, selectedNode:string|undefined, mapMode:'world'|'dungeon'='world', selectedSlot:number|undefined;
  let destination:string|undefined, planStep=1, planDraft:UiArgs={};
@@ -321,7 +331,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  function proficiencies(p:UiPerson):string {
   const rows=p.proficiencies??[];
   const by=[...new Set(rows.map(c=>c.section??'其他'))];
-  return `<section><h3>技能與武器熟練度</h3><p class="br-caption">所有項目皆列出；還沒練過的項目顯示 Lv.0。熟練度與是否已習得是兩回事。</p>${by.map(key=>`<section class="br-proficiency"><h4>${esc(key)}</h4><ul>${rows.filter(c=>(c.section??'其他')===key).map(c=>`<li>${localImage(c.image,'','br-object-icon')}<div><strong>${esc(c.title)}</strong>${c.description?`<small>${esc(c.description)}</small>`:''}</div><div>${c.subtitle?`<b>${esc(c.subtitle)}</b>`:''}${facts(c.facts)}</div></li>`).join('')}</ul></section>`).join('')||empty('尚無可顯示的熟練度。')}${nav('learn','查閱可學技藝','learn')}</section>`;
+  return `<section><h3>技能與武器熟練度</h3><p class="br-caption">所有項目皆列出；還沒練過的項目顯示 Lv.0。熟練度與是否已習得是兩回事。</p>${p.learnedSkills?`<details class="br-known-skills" data-log-id="person:skills:${esc(p.id)}"><summary>已習得的技能（${p.learnedSkills.length}）</summary>${cards(p.learnedSkills,'目前尚未習得技能。')}${nav('learn','前往導師','learn')}</details>`:''}${by.map(key=>`<section class="br-proficiency"><h4>${esc(key)}</h4><ul>${rows.filter(c=>(c.section??'其他')===key).map(c=>`<li>${localImage(c.image,'','br-object-icon')}<div><strong>${esc(c.title)}</strong>${c.description?`<small>${esc(c.description)}</small>`:''}</div><div>${c.subtitle?`<b>${esc(c.subtitle)}</b>`:''}${facts(c.facts)}</div></li>`).join('')}</ul></section>`).join('')||empty('尚無可顯示的熟練度。')}${nav('learn','查閱可學技藝','learn')}</section>`;
  }
  function shopPage(shop:UiShop):string {
   const buying=shopMode==='buy', stock=buying?shop.buy:shop.sell;
@@ -436,6 +446,8 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    stage.innerHTML=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests','委託','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
   } else if(model.phase==='title')stage.innerHTML=`<div class="br-shell">${status()}${title()}</div>`;
   else stage.innerHTML=`<main id="br-content" class="br-title"><div class="br-title-sheet">${icon('compass')}${heading(model.phase==='loading'?'正在開啟遠征手札':'無法開啟遊戲',model.phaseMessage??(model.phase==='loading'?'正在讀取本機存檔。':'請重新開啟遊戲或檢查瀏覽器儲存設定。'))}${status()}${actions(model.titleActions)}</div></main>`;
+  mobileMeasure.disconnect();
+  for (const bar of stage.querySelectorAll('.br-main-nav,.br-plan-footer.is-final'))mobileMeasure.observe(bar);
   for(const d of root.querySelectorAll<HTMLDetailsElement>('details[data-log-id]')) if(open.includes(d.dataset.logId))d.open=true;
   const newScroll=root.querySelector<HTMLElement>('[data-map-viewport]');
   if(scroll&&newScroll){newScroll.scrollLeft=scroll.left;newScroll.scrollTop=scroll.top;}
@@ -678,5 +690,5 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(transition)window.scrollTo(0,0);
  });
  render();
- return ()=>{alive=false;unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
+ return ()=>{alive=false;mobileMeasure.disconnect();unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
 }

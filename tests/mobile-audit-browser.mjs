@@ -1,0 +1,89 @@
+/** Local mobile touch audit: clean browser profiles, no test-clock manipulation. Run after Vite or complete build. */
+import assert from 'node:assert/strict';
+import { readFile, mkdir } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import path from 'node:path';
+import { chromium } from 'playwright';
+const dist=path.resolve(process.env.BR_TEST_DIST??'dist');
+const screenshots=process.env.BR_SCREENSHOTS??'../beyondrealm-mobile-output/screenshots';
+await mkdir(screenshots,{recursive:true});
+const type={'.html':'text/html','.js':'application/javascript','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml','.json':'application/json','.webmanifest':'application/manifest+json'};
+const server=createServer(async (req,res)=>{
+ try {
+  const filename=path.resolve(dist,'.'+new URL(req.url??'/', 'http://127.0.0.1').pathname);
+  assert(filename===dist||filename.startsWith(dist+path.sep));
+  const file=filename===dist?path.join(dist,'index.html'):filename;
+  res.setHeader('Content-Type',type[path.extname(file)]??'application/octet-stream');
+  res.end(await readFile(file));
+ }catch {res.statusCode=404;res.end('not found');}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try {
+ browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--no-sandbox']});
+ for(const [width,height] of [[320,568],[360,800],[390,844],[430,932],[667,375]]){
+  const context=await browser.newContext({viewport:{width,height},hasTouch:true,isMobile:true});
+  const page=await context.newPage(),errors=[],missing=[];
+  const base='http://127.0.0.1:'+server.address().port+'/';
+  page.on('pageerror',err=>errors.push(String(err)));
+  page.on('response',r=>{if(r.status()>=400&&!r.url().endsWith('/sw.js'))missing.push(r.url());});
+  const content=page.locator('#br-content'), dialog=page.getByRole('dialog');
+  const nav=k=>page.locator('.br-main-nav [data-route="'+k+'"]').tap();
+  const snap=k=>page.screenshot({path:path.join(screenshots,width+'-'+k+'.png'),animations:'disabled'});
+  const fit=async label=>{
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+' overflow '+label);
+   assert(await content.locator('h1').isVisible(),width+' no heading '+label);
+  };
+  await page.goto(base);await page.getByRole('button',{name:'展開手札',exact:true}).tap();
+  await dialog.locator('button[type=submit]').tap();await nav('town');
+  for(const key of ['town','party','map','expedition','journal']){
+   await nav(key);await fit(key);await snap(key);
+  }
+  for(const key of ['recruit','shop','heal','learn','quests','bag','tactics']){
+   await nav('town');await page.locator('.br-town-tile[data-route="'+key+'"]').tap();await fit(key);
+   if(key==='shop'){
+    await content.getByRole('button',{name:'出售城庫物品',exact:true}).tap();await fit('sell');
+    await content.getByRole('button',{name:'向商人購買',exact:true}).tap();await content.locator('.br-market-price button:enabled').first().tap();
+    const input=dialog.locator('input[name=quantity]');await input.fill('2');
+    await dialog.getByText(/需支付.*成交後銀幣/).waitFor();
+    await snap('shop-dialog');await dialog.getByRole('button',{name:'取消',exact:true}).tap();
+   }
+   await snap(key);
+  }
+  await nav('party');
+  for(const name of ['裝備','熟練度']){await content.getByRole('button',{name,exact:true}).tap();await fit(name);if(name==='熟練度'){const known=content.locator('.br-known-skills summary');await known.tap();await content.locator('.br-known-skills[open] [data-route=learn]').waitFor();}await snap(name);}
+  await page.getByRole('button',{name:'更多',exact:true}).tap();await fit('more');
+  await content.locator('[data-route=settings]').tap();await fit('settings');await snap('settings');
+  await page.getByRole('button',{name:'更多',exact:true}).tap();
+  await content.locator('[data-route=chronicle]').tap();await fit('chronicle');
+  await nav('town');await content.locator('[data-plan-open]').first().tap();await fit('plan-destination');
+  await content.getByRole('button',{name:'整備這趟遠征',exact:true}).first().tap();
+  await content.locator('[data-plan-preset=RESOURCE]').tap();await fit('prep');
+  await snap('plan-prep');await content.getByRole('button',{name:'檢視行程與返城',exact:true}).tap();
+  await content.getByText('預計返城',{exact:true}).waitFor();
+  await page.waitForFunction(()=> {
+   const f=document.querySelector('.br-plan-footer.is-final'), n=document.querySelector('.br-main-nav');
+   return f&&n&&Math.abs(f.getBoundingClientRect().bottom-n.getBoundingClientRect().top)<1;
+  },undefined,{timeout:4500});
+  await fit('review');await snap('plan-review');
+  await nav('town');await fit('navigation remains tappable over review');
+  if(width===390){
+   await content.locator('[data-plan-open]').first().tap();await content.getByRole('button',{name:'整備這趟遠征',exact:true}).first().tap();
+   await content.getByRole('button',{name:'檢視行程與返城',exact:true}).tap();
+   await content.getByRole('button',{name:'正式出征',exact:true}).tap();
+   await dialog.locator('button[type=submit]').tap();
+   await content.getByRole('heading',{name:'何時能回來？',exact:true}).waitFor();
+   await fit('active expedition');await snap('expedition-live');
+   if(process.env.BR_TEST_CLOCK==='1'){
+    const worker=page.workers()[0];assert(worker);
+    await worker.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+3*60*60*1000;});
+    await content.getByRole('heading',{name:'遠征結算',level:1}).waitFor({timeout:90000});
+    await fit('settlement');await snap('settlement-test-clock');
+   }
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(missing,[]);
+  await context.close(); console.log(width+'×'+height+' touch: entry, 5 primary, 7 services, shop modal, gear/proficiency, settings/chronicle, 3-step planning and fixed bottom navigation PASS');
+ }
+} finally {
+ await browser?.close();await new Promise(resolve=>server.close(resolve));
+}

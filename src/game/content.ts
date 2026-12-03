@@ -1,6 +1,6 @@
 import {equipment} from '../rules/catalog';
 import type {TownId,RegionId} from './world';
-export const VERSION='0.3.2-prototype';
+export const VERSION='0.4.0-prototype';
 export const CONTENT='prototype-content-v1';
 export const SAVE_ID='slot-01';
 export const HERO='hero';

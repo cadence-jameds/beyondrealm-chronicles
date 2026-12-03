@@ -28,7 +28,7 @@ export interface UiPerson extends UiCard {
  readonly hp: number; readonly maxHp: number; readonly mp: number; readonly maxMp: number;
  readonly level: number; readonly exp?: number; readonly nextExp?: number; readonly condition: string; readonly principal?: boolean;
  readonly stats?: readonly UiFact[]; readonly talents?: readonly UiCard[]; readonly equipment?: readonly UiCard[];
- readonly equipmentSlots?: readonly UiEquipmentSlot[]; readonly proficiencies?: readonly UiCard[]; readonly memories?: readonly string[];
+ readonly equipmentSlots?: readonly UiEquipmentSlot[]; readonly proficiencies?: readonly UiCard[]; readonly learnedSkills?:readonly UiCard[]; readonly memories?: readonly string[];
 }
 export interface UiFormation {
  /** Left to right, front to rear. Exactly nine slots. Empty slots are null. */

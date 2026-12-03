@@ -5,7 +5,7 @@ const app=document.querySelector<HTMLElement>('#app')!;
 const w=new Worker(new URL('./game/worker.ts',import.meta.url),{type:'module',name:'beyondrealm-simulation'});
 const subscribers=new Set<(v:GameView)=>void>();
 const outstanding=new Map<number,{resolve:(v:Result)=>void;reject:(reason:unknown)=>void}>();
-let v:GameView={version:'0.3.2-prototype',phase:'loading',phaseMessage:'正在讀取本機手札'};
+let v:GameView={version:'0.4.0-prototype',phase:'loading',phaseMessage:'正在讀取本機手札'};
 let id=0,ticking=false,offlineReady=false;
 function publish(next:GameView){v=offlineReady?{...next,offlineStatus:'已備妥離線資產；可斷開網際網路'}:next;for(const fn of subscribers)fn(v);}
 w.onmessage=(e:MessageEvent<Response>)=>{

@@ -592,3 +592,32 @@ summary {cursor:pointer;min-height:44px;padding-block:10px;font-weight:670;color
 .br-bag-worn {margin-block:12px;padding:10px 12px;border:1px solid var(--br-pale-rule);border-radius:8px;background:#fff8e9c2}
 .br-bag-worn h2 {margin:0 0 8px;font-size:1.1rem}
 .br-bag-worn li {margin-block:6px}
+
+/* Small touch screens: reserve real control-bar heights (including device safe area). */
+@media(max-width:720px){
+ .br-app .br-shell.is-game {padding-bottom:calc(var(--br-phone-nav-height,64px) + 18px)}
+ .br-app .view-plan:has(.is-review){padding-bottom:calc(var(--br-phone-review-height,64px) + 10px)}
+ .br-app .br-plan-footer.is-final {bottom:var(--br-phone-nav-height,60px);padding-inline:max(10px,env(safe-area-inset-left,0px)) max(10px,env(safe-area-inset-right,0px))}
+ .br-app .br-plan-footer.is-final>* {min-width:0}
+ .br-app .br-plan-footer.is-final button {min-height:44px;max-width:100%;white-space:normal}
+ .br-app .br-content :is(button,input,select,summary,a) {scroll-margin-bottom:calc(var(--br-phone-nav-height,64px) + var(--br-phone-review-height,0px) + 8px)}
+ .br-app .br-field :is(select,input),.br-app .br-service-tools :is(select,input) {min-width:0;max-width:100%;min-height:44px}
+ .br-app .br-main-nav {padding-left:max(5px,env(safe-area-inset-left,0px));padding-right:max(5px,env(safe-area-inset-right,0px))}
+ .br-app .br-dialog {max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;overscroll-behavior:contain}
+ .br-app .br-dialog-actions button {min-height:44px}
+ .br-app .br-market-filter,.br-app .br-gear-slots,.br-app .br-market-item {min-width:0}
+ .br-app .br-market-specs>summary {min-height:44px}
+}
+@media(max-width:360px){
+ .br-app .br-header .br-brand small {display:none}
+ .br-app .br-market-item>.br-item-image {width:44px;height:44px}
+ .br-app .br-market-item {grid-template-columns:44px minmax(0,1fr) auto;gap:.35rem}
+ .br-app .br-gear-slots button {padding-inline:.3rem;gap:.3rem;overflow-wrap:anywhere}
+ .br-app .br-market-filter {grid-template-columns:minmax(0,1fr)}
+}
+@media (max-height:450px) and (pointer:coarse){
+ .br-app .br-dialog {max-height:calc(100dvh - 14px);overflow:auto}
+ .br-app .br-map-viewport {max-height:48vh}
+}
+.br-known-skills {margin-block:.4rem 1rem;padding:.25rem .65rem;border:1px solid var(--br-pale-rule);border-radius:.5rem}
+.br-known-skills>summary {min-height:44px;align-content:center;font-weight:650;cursor:pointer}

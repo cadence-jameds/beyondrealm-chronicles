@@ -1,6 +1,6 @@
 import {entityId, type Canonical, type EventDraft, type EventEffects, type LogicalOrderKey, type Reducers, type Registry} from '../kernel';
 import {advance,depart,finishBattle,forceDowned,graphNode,makePlan,requestReturn,type CargoPolicy,type Depth,type ExpeditionContext,type ExpeditionEffect,type Policy,type Purpose,type RoutePreference,type Transition} from '../expedition';
-import {createCharacter,maxHP,maxMP,startBattle,stepBattle,requestBattleWithdrawal,skills,enemyProfiles,monsterSkills,type ExpandedEnemyId,type TacticRule, RULES_VERSION} from '../rules';
+import {createCharacter,maxHP,maxMP,startBattle,stepBattle,requestBattleWithdrawal,skills,expandedSkills,enemyProfiles,monsterSkills,type ExpandedEnemyId,type TacticRule, RULES_VERSION} from '../rules';
 import {HERO,ITEMS,MONSTERS} from './content';
 import {acceptQuest, addItem, available, buy, beginJourney,changeStat, count, currentTown, equipOwned, finishJourney,finishJob,storageHolder, goodsIn, moveUnits, record, recruit, requireRule, sell, startJob, transfer, turnInQuest, unequipOwned, validateGame, type Game, type GameReport, type Job} from './town';
 import {buildBattleRecap} from './battle-recap';
@@ -73,7 +73,8 @@ function log(g:Game,id:string,t:number,text:string,kind:UiLogEntry['kind'],detai
 }
 function tactics(g:Game,id:string):TacticRule[]{
  const c=g.characters[id]!;
- const order=g.tactic[id]??['spring','shield-guard','ember','sword-arc','stone-sweep'];
+ // Only newly learned additions change default choices. An explicit order stays authoritative.
+ const order=g.tactic[id]??['spring','shield-guard','ember','sword-arc','stone-sweep',...Object.keys(expandedSkills).filter(k=>c.learned.includes(k))];
  return order.filter(k=>Object.hasOwn(skills,k)&&(c.learned.includes(k)||k==='shield-guard')).map(skillId=>{const rule=g.active?.plan.regionId?g.tacticConfig?.[id]?.[skillId]:undefined;if(rule)return {skillId,conditions:[rule.condition==='ALWAYS'?{kind:'ALWAYS'}:{kind:rule.condition,value:rule.value}],target:rule.target};return {skillId,conditions:skillId==='spring'?[{kind:'ALLY_HP_BELOW',value:55}]:skillId==='shield-guard'?[{kind:'ALLY_HP_BELOW',value:38}]:[{kind:'MP_AT_LEAST',value:skills[skillId]!.mp}],target:skillId==='spring'?'LOWEST_HP':'CLOSEST'};});
 }
 function applyDrop(g:Game,e:Extract<ExpeditionEffect,{type:'DROP'}>,k:LogicalOrderKey){

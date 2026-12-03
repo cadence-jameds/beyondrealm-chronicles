@@ -117,6 +117,20 @@ atlas.update({
 })
 items.update({'amber-apple':'琥珀蘋果','echo-slate':'回音板岩','moon-reed':'月光蘆葦','star-fragment':'墜星碎片'})
 atlas.update(dict.fromkeys('amber-apple echo-slate moon-reed star-fragment'.split(),'loot-v3'))
+# Skills revision: isolated watercolor sprite atlases, with local sources.
+atlas.update({
+ **dict.fromkeys('creek-jet granite-drill cinder-fan wind-lance iron-breath lookout-eye'.split(),'skill-atlas-elements'),
+ **dict.fromkeys('ember-edge reed-familiar hollow-hex stone-softener mirage-veil dawn-ray'.split(),'skill-atlas-arcana'),
+ **dict.fromkeys('shelter-vow bridging-light brace-shot broad-cleave low-kick'.split(),'skill-atlas-tactics'),
+})
+alt.update({
+ 'abilities/creek-jet':'水澗矢','abilities/granite-drill':'鑿岩術','abilities/cinder-fan':'扇焰術',
+ 'abilities/wind-lance':'風楔術','abilities/iron-breath':'鋼息','abilities/lookout-eye':'守望之眼',
+ 'abilities/ember-edge':'火紋附刃','abilities/reed-familiar':'葦燈精','abilities/hollow-hex':'空心咒',
+ 'abilities/stone-softener':'軟石鍊成','abilities/mirage-veil':'蜃影薄幕','abilities/dawn-ray':'曙光祈擊',
+ 'abilities/shelter-vow':'庇護之誓','abilities/bridging-light':'橋燈祈禱','abilities/brace-shot':'穩弓射擊',
+ 'abilities/broad-cleave':'寬刃橫斬','abilities/low-kick':'低踢',
+})
 rows = []
 for f in sorted(root.glob('*/*')):
  if not f.is_file() or f.suffix not in {'.webp','.svg','.png'}:
@@ -208,3 +222,15 @@ if __import__('sys').argv[1:] == ['--verify-v3']:
  covered={n for row in rows if isinstance(row['contentId'],list) for n in row['contentId']}
  assert len(covered)==75, covered
  print('v0.3 layout coverage: 75/75 map node art references including 28 new nodes.')
+
+if __import__('sys').argv[1:] == ['--verify-skills']:
+ expected={f'abilities.{slug}' for slug,src in atlas.items() if src.startswith('skill-atlas-')}
+ assert len(expected)==17
+ current={i['assetId']:i for i in rows}
+ assert not (expected-current.keys()), f'Missing skill art: {sorted(expected-current.keys())}'
+ assert len({current[key]['sha256'] for key in expected})==17
+ for key in expected:
+  a=current[key]
+  assert a['mime']=='image/webp' and (a['width'],a['height'])==(256,256) and a['alt']
+  assert (base/'art-source'/f"{atlas[key.split('.',1)[1]]}.webp").is_file(),a
+ print('Skills art coverage: 17/17 unique alpha WebP icons and verified original atlases.')

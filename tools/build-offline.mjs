@@ -5,7 +5,7 @@ import path from 'node:path';
 const dist=path.resolve('dist');
 const commit=process.env.GAME_COMMIT??execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 if(!/^[a-f0-9]{40}$/.test(commit))throw Error('GAME_COMMIT must be an exact commit SHA');
-const version='0.3.2-prototype';
+const version='0.4.0-prototype';
 await writeFile(path.join(dist,'version.json'),JSON.stringify({name:'Beyondrealm Chronicles',version,commit,saveProfile:'isekai-beyondrealm-prototype-v1'})+'\n');
 await writeFile(path.join(dist,'.nojekyll'),'');
 async function list(dir){

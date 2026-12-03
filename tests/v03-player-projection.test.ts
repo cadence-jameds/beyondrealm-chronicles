@@ -12,7 +12,7 @@ describe('v0.3 player-facing authority',()=>{
   const t=make();const p=project(t).people![0]!;
   expect(p.proficiencies?.map(s=>s.id)).toEqual([...domains]);
   expect(p.proficiencies?.every(d=>d.subtitle==='Lv.0'&&d.facts?.[0]?.value==='0%')).toBe(true);
-  expect(p.proficiencies?.find(d=>d.id==='magic:alchemy')?.description).toContain('暫無可練習');
+  expect(p.proficiencies?.find(d=>d.id==='magic:explore')?.description).toContain('暫無可練習');
   expect(t.domain.characters.hero!.proficiency).toEqual({});
   expect(p.equipmentSlots?.map(s=>s.title)).toEqual(['主手','副手','身體','飾品']);
   expect(p.equipmentSlots?.[0]?.item?.title).toBe('單手劍');

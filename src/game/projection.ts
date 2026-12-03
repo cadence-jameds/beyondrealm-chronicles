@@ -54,6 +54,28 @@ const domainZh:Record<Domain,string>={
  'magic:summon':'召喚','magic:curse':'詛咒','magic:alchemy':'煉金','magic:illusion':'幻術','magic:explore':'探索法術',
  'faith:attack':'信仰攻擊','faith:healing':'信仰治療','faith:support':'信仰支援',
 };
+const teachingTowns=Object.values(TOWNS);
+const skillNotes:Readonly<Record<string,string>>={
+ ember:'以火焰攻擊敵方單一目標。', 'stone-sweep':'讓岩土震動，傷害目標與相鄰敵人。', spring:'為受傷的隊友恢復生命，不解除倒下觸發的撤退。',
+ shell:'形成吸收傷害的結界。', 'sword-arc':'持單手劍近距離斬擊。', 'shield-guard':'持盾進入掩護姿態。',
+ 'gale-cut':'以風刃切向敵方同一列。', 'river-mend':'較強的單體療癒，須先習得泉之祈禱。',
+ 'stone-aegis':'在自己身上形成較厚的岩石結界。', 'piercing-lunge':'持槍突刺，可從中排支援。',
+
+};
+const skillFamily=(domain:Domain)=>domain.startsWith('weapon:')?'武技':domain.startsWith('magic:')?'一般魔法':'女神信仰';
+const secondsText=(ms:number)=>`${ms/1000} 秒`;
+const abilityArt=(skillId:string)=>art('abilities/'+skillId+'.webp');
+function abilityCard(id:string):UiCard {
+ const skill=skills[id]!;
+ const prior=skill.prior?skills[skill.prior]?.name:undefined;
+ return {id,title:skill.name,image:abilityArt(id),subtitle:`${skillFamily(skill.domain)} · ${domainZh[skill.domain]}`,description:skill.summary??skillNotes[id],facts:[
+  {label:'施放消耗',value:`${skill.mp} MP`},{label:'出招時間',value:secondsText(skill.castMs)},{label:'冷卻',value:secondsText(skill.cooldownMs)},{label:'收招時間',value:secondsText(skill.recoveryMs)},
+  ...(skill.minDomain?[{label:'熟練度門檻',value:`${domainZh[skill.domain]} Lv.${skill.minDomain}`}]:[]),
+  ...(skill.weapon?[{label:'使用武器',value:domainZh[skill.weapon]}]:[]),
+  ...(prior?[{label:'前置技藝',value:prior}]:[]),
+  ...(skill.min?[{label:'屬性條件',value:Object.entries(skill.min).map(([key,v])=>`${attributesZh[key as keyof typeof attributesZh]} ${v}`).join('、')}]:[]),
+ ]};
+}
 const taught=new Set([...Object.values(TOWNS).flatMap(t=>t.mentor),...RECRUITS.flatMap(r=>r.learned??[])]);
 const trainHint=(id:Domain):string=>{
  if(id==='weapon:shield')return '裝盾後成功格擋，或完成合法的盾牌技藝。';
@@ -162,7 +184,7 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
    stats:[...attributeKeys.map(label=>({label:attributesZh[label],value:c.attributes[label]})),{label:'可用點數',value:c.freePoints},{label:'修練總等級',value:trainingLevel(c)},{label:'創傷',value:c.traumaLoad}],
    talents:c.talentIds.map(id=>({id,title:talents[id].name})),
    equipment:inventory.map(i=>({id:i.id,title:equipment[i.definition]?.name??ITEMS[i.definition]!.name,image:itemArt(ITEMS[i.definition]!.art),icon:'item'})),
-   equipmentSlots:slots,proficiencies:proficiencyCards(c),memories:[...(g.memories?.[c.id]??[])],actions:ops};
+   equipmentSlots:slots,proficiencies:proficiencyCards(c),learnedSkills:c.learned.filter(id=>skills[id]).map(abilityCard),memories:[...(g.memories?.[c.id]??[])],actions:ops};
  });
  const placeArt=(old:string)=>scene(town==='mossbridge'?old:townDef.art), traveling=j?'旅行中，抵達後才可使用城鎮服務':undefined;
  const recruit:UiService={title:townDef.services.recruit!,lead:'留意夥伴的戰鬥方式；受聘永久加入，沒有續約期限。',image:placeArt('recruit'),cards:RECRUITS.filter(p=>(p.town??'mossbridge')===town).map(p=>({id:p.id,title:p.name,image:pic(p.id),description:p.line,facts:[{label:'一次招募',value:`${p.cost} 銀幣`},{label:'基礎生命',value:p.hp}],actions:[act('recruit','永久招募',{offer:p.id},{disabledReason:traveling??(g.offers.includes(p.id)?'已受聘':g.gold<p.cost?'銀幣不足':undefined),confirm:`付 ${p.cost} 銀幣，招募 ${p.name} 成為永久夥伴。`})]}))};
@@ -183,9 +205,18 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
  const heal:UiService={title:townDef.services.heal!,lead:'恢復生命與療傷不同。照護中的人物暫時留在城鎮。',image:placeArt('clinic'),cards:all.map(c=>({id:c.id,title:c.name,image:pic(g.portraits[c.id]??HERO),description:injuryWarning(c).reason,
   actions:(['HP','MP','INJURY'] as const).map(kind=>act('job',jobsName[kind],{character:c.id,kind,ability:''},{detail:jobDetails(kind),confirm:'療程開始即支付，完成前不可出征或接受其他服務。',
    disabledReason:traveling??statusOf(g,c.id)??(g.gold<jobPricing.costs[kind]?'銀幣不足':kind==='HP'&&c.currentHP===maxHP(c)?'生命已滿':kind==='MP'&&c.currentMP===maxMP(c)?'魔力已滿':kind==='INJURY'&&!c.traumaLoad?'沒有待處理的傷勢':undefined)}))}))};
- const learn:UiService={title:townDef.services.learn!,lead:'導師所教的知識各有不同。習得之後在戰術頁設定觸發門檻。',image:placeArt('study'),cards:townDef.mentor.filter(id=>skills[id]).map(id=>{
-  const s=skills[id]!;return {id,title:s.name,image:art('abilities/'+id+'.webp'),subtitle:`${s.mp} MP · ${jobDetails('LEARN')}`,
-   actions:all.map(c=>act('job',`由 ${c.name} 研習`,{character:c.id,kind:'LEARN',ability:id},{disabledReason:traveling??statusOf(g,c.id)??learnReason(c,id)??(g.gold<jobPricing.costs.LEARN?'銀幣不足':undefined),confirm:'這是有時長的研習，不會直接增加熟練度。'}))};
+ const localKnowledge=new Set(townDef.mentor);
+ const guideIds=[...townDef.mentor,...[...taught].filter(id=>!localKnowledge.has(id))].filter(id=>Object.hasOwn(skills,id));
+ const availability=(c:Character,id:string)=>c.learned.includes(id)?'已習得':traveling??statusOf(g,c.id)??learnReason(c,id)??(g.gold<jobPricing.costs.LEARN?'銀幣不足':undefined);
+ const learn:UiService={title:townDef.services.learn!,lead:'本鎮導師的技藝排在前面；亦可查閱其他技藝。習得後請到自動戰術設定，熟練度須靠實際施放累積。',image:placeArt('study'),cards:guideIds.map(id=>{
+  const card=abilityCard(id),local=localKnowledge.has(id);
+  const knownSources=teachingTowns.filter(t=>t.mentor.includes(id)&&known(g.facts,worldNode(t.id)!)).map(t=>t.name);
+  const learned=all.filter(c=>c.learned.includes(id)).map(c=>c.name);
+  return {...card,section:local?'本鎮可研習':'其他技藝',facts:[...(card.facts??[]),
+   {label:'已習得',value:learned.join('、')||'尚無'},
+   {label:'學習地點',value:local?townDef.name:knownSources.join('、')||'尚未發現授課地點'},
+   ...(local?[{label:'研習費用與時間',value:jobDetails('LEARN')}]:[]),
+  ],actions:local?all.map(c=>act('job',`由 ${c.name} 研習`,{character:c.id,kind:'LEARN',ability:id},{disabledReason:availability(c,id),confirm:'這是有時長的研習，不會直接增加熟練度。'})):undefined};
  })};
  const bag:UiService={title:'本鎮城庫',image:scene('shop'),lead:`顯示 ${townDef.name} 城庫。旅行只帶隨身裝備，物資與未同行者會留在原處。`,cards:ownStock(g).map(i=>{
   const d=ITEMS[i.definition]!,def=equipment[i.definition];return {id:i.id,title:d.name,image:itemArt(d.art),icon:'item',section:d.kind==='gear'?'城庫裝備':d.kind==='supply'?'補給':'材料與任務物品',subtitle:`${i.quantity} 件 · ${d.grams} g / 件`,facts:def?[{label:'部位',value:def.slots.join(' / ')},...(def.weapon?[{label:'武器基礎傷害',value:def.weapon.dmg}]:[])]:undefined,

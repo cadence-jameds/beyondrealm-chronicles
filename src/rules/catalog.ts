@@ -1,3 +1,4 @@
+import {expandedSkills} from './skills';
 /** PROTOTYPE v1, sourced from G03 P4 / G05 C1–C5 / G09 3.3; content values are provisional. */
 export const RULES_VERSION = 'br-prototype-rules-v1';
 export const attributeKeys = ['STR','VIT','DEX','AGI','INT','WIS'] as const;
@@ -63,7 +64,10 @@ export const equipment: Readonly<Record<string,EquipmentDefinition>> = {
   'amber-amulet':{name:'琥珀護符',slots:['ACCESSORY'],weightGrams:200,min:{WIS:14},mdef:14}
 };
 export const fists:WeaponDefinition={domain:'weapon:unarmed',range:'MELEE_ADJACENT',dmg:5,durationMs:1500};
-export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;areaShape?:'COLUMN';weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string};
+export type SkillEffect=
+  |{tag:'DEF_UP'|'MDEF_UP'|'AIM'|'VEIL'|'MAGIC_WEAKEN'|'ARMOR_SOFTEN'|'DEF_DOWN'|'FAMILIAR';amount:number;durationMs:number}
+  |{tag:'ENCHANT';element:Exclude<Element,'neutral'>;durationMs:number};
+export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD'|'EFFECT';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;areaShape?:'COLUMN';weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string;effect?:SkillEffect;onHit?:SkillEffect;accuracyPPM?:number;shieldFracture?:number;summary?:string};
 export const skills:Readonly<Record<string,Skill>>={
   'ember':{name:'流火',domain:'magic:fire',kind:'MAGIC',range:'SPELL_REMOTE',mp:4,power:19,castMs:1600,recoveryMs:400,cooldownMs:900,element:'fire',retarget:'RESELECT_AT_RESOLVE'},
   'stone-sweep':{name:'石月迴響',domain:'magic:earth',kind:'MAGIC',range:'SPELL_REMOTE',mp:7,power:13,castMs:2300,recoveryMs:600,cooldownMs:4000,element:'earth',radius:1,retarget:'NONE'},
@@ -74,5 +78,6 @@ export const skills:Readonly<Record<string,Skill>>={
   'gale-cut':{name:'疾風切',domain:'magic:wind',kind:'MAGIC',range:'SPELL_REMOTE',mp:6,power:15,castMs:1450,recoveryMs:500,cooldownMs:2900,element:'wind',radius:2,areaShape:'COLUMN',retarget:'RESELECT_AT_RESOLVE'},
   'river-mend':{name:'溪泉療癒',domain:'faith:healing',kind:'HEAL',range:'SPELL_REMOTE',mp:8,power:33,castMs:1800,recoveryMs:550,cooldownMs:3000,prior:'spring',retarget:'RESELECT_AT_RESOLVE'},
   'stone-aegis':{name:'岩脊結界',domain:'magic:barrier',kind:'WARD',range:'SELF',mp:8,power:28,castMs:1950,recoveryMs:450,cooldownMs:6300,prior:'shell',retarget:'NONE'},
-  'piercing-lunge':{name:'穿刺突步',domain:'weapon:spear',kind:'PHYSICAL',range:'MELEE_REACH',mp:3,power:25,castMs:2050,recoveryMs:700,cooldownMs:3000,weapon:'weapon:spear',minDomain:1,retarget:'RESELECT_AT_RESOLVE'}
+  'piercing-lunge':{name:'穿刺突步',domain:'weapon:spear',kind:'PHYSICAL',range:'MELEE_REACH',mp:3,power:25,castMs:2050,recoveryMs:700,cooldownMs:3000,weapon:'weapon:spear',minDomain:1,retarget:'RESELECT_AT_RESOLVE'},
+  ...expandedSkills
 };
