@@ -1,0 +1,174 @@
+{
+  "status": "TEST_ONLY_NO_PERMANENT_SAVE",
+  "curveVersion": "proficiency-curve-d-v1",
+  "fixtureVersion": "fixture-t420-v1",
+  "Q": 1000000,
+  "domainCount": 21,
+  "T_max_fixture": 420,
+  "domains": [
+    {
+      "domainId": "weapon:sword_1h",
+      "name": "單手劍",
+      "category": "weapon",
+      "status": "TEST_DOMAIN_ID"
+    },
+    {
+      "domainId": "weapon:sword_2h",
+      "name": "雙手劍",
+      "category": "weapon",
+      "status": "TEST_DOMAIN_ID"
+    },
+    {
+      "domainId": "weapon:spear",
+      "name": "長槍",
+      "category": "weapon",
+      "status": "TEST_DOMAIN_ID"
+    },
+    {
+      "domainId": "weapon:bow",
+      "name": "弓",
+      "category": "weapon",
+      "status": "TEST_DOMAIN_ID"
+    },
+    {
+      "domainId": "weapon:shield",
+      "name": "盾牌",
+      "category": "weapon",
+      "status": "TEST_DOMAIN_ID"
+    },
+    {
+      "domainId": "magic:earth",
+      "name": "地",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:water",
+      "name": "水",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:fire",
+      "name": "火",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:wind",
+      "name": "風",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:body_enhancement",
+      "name": "身體強化",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:barrier",
+      "name": "防護結界",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:perception",
+      "name": "感知魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:enchantment",
+      "name": "附魔魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:summoning",
+      "name": "召喚魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:curse",
+      "name": "咒術魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:alchemy",
+      "name": "鍊金魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:illusion",
+      "name": "幻術魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "magic:exploration",
+      "name": "探索魔法",
+      "category": "magic",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "faith:attack",
+      "name": "攻擊系",
+      "category": "faith",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "faith:healing",
+      "name": "治療系",
+      "category": "faith",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    },
+    {
+      "domainId": "faith:buff",
+      "name": "增益系",
+      "category": "faith",
+      "status": "APPROVED_CATEGORY_PROPOSED_ID"
+    }
+  ],
+  "unapprovedWeaponExamples": [
+    "斧",
+    "弩",
+    "匕首",
+    "杖",
+    "徒手"
+  ],
+  "modifierPolicy": "fixture neutral Q only, not approval of final modifiers",
+  "B_Q": [
+    8000000,
+    11550000,
+    16200000,
+    21950000,
+    28800000,
+    36750000,
+    45800000,
+    55950000,
+    67200000,
+    79550000,
+    93000000,
+    107550000,
+    123200000,
+    139950000,
+    157800000,
+    176750000,
+    196800000,
+    217950000,
+    240200000,
+    263550000
+  ],
+  "invGTable": {
+    "filename": "proficiency_invG_fixture_T420.u32be",
+    "encoding": "uint32 big-endian contiguous, no header",
+    "rowCount": 421,
+    "sizeBytes": 1684,
+    "sha256": "af606b9217da261504ce2be85c2fa76290c1210297360a828dc335c93d517cc8"
+  },
+  "csvSha256": "d717d1cc93e493af9cae247c5a1d86f7bc6c830a113199c70ba816fcd2407a8f"
+}

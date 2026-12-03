@@ -1,0 +1,5 @@
+# Beyondrealm Chronicles（異界遠征錄）
+唯一現行權威：`docs/spec/異界遠征錄_遊戲設計規格書_v0.6.1_統一開發版_2026-12-03.md`。
+同目錄的 `MANIFEST.sha256`、`art-reference/`、`engineering/` 是原始參考及工程驗證依賴，歷史命令不覆寫 G15。
+原型版本 v0.1.0-prototype 與規格版本獨立；不得使用正式存檔或 E01 fixture profile。
+規則與純領域不讀取平台時間或 UI；存檔由 Worker 提交。禁止公開部署或合併 main。

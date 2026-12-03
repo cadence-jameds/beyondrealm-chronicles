@@ -1,0 +1,760 @@
+{
+  "dbNames": {
+    "fixture": "isekai-e01-fixture-rc2",
+    "futureFormal": "isekai-save-v1"
+  },
+  "formalWritesEnabled": false,
+  "status": "REFERENCE_ONLY_PROPOSED_FOR_E01",
+  "stores": {
+    "activeExpedition": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "noncompleted fixture-expedition",
+          "components": [
+            "saveId",
+            "literal:active"
+          ],
+          "keyPath": "indexes.oneActive",
+          "multiEntry": false,
+          "name": "oneActive",
+          "predicate": {
+            "notEquals": {
+              "data.expeditionStatus": "COMPLETED"
+            },
+            "recordKind": "fixture-expedition"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "fixture-action",
+          "components": [
+            "saveId",
+            "data.battleId",
+            "data.actorCharacterId",
+            "data.actionOrdinal"
+          ],
+          "keyPath": "indexes.actionOrdinal",
+          "multiEntry": false,
+          "name": "actionOrdinal",
+          "predicate": {
+            "recordKind": "fixture-action"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "fixture-settlement",
+          "components": [
+            "saveId",
+            "data.expeditionId"
+          ],
+          "keyPath": "indexes.settlementByExpedition",
+          "multiEntry": false,
+          "name": "settlementByExpedition",
+          "predicate": {
+            "recordKind": "fixture-settlement"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/FixtureExpedition",
+          "identityDataField": "expeditionId",
+          "recordKind": "fixture-expedition",
+          "rowSchemaRef": "#/$defs/Row_fixture_expedition",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/FixtureBattle",
+          "identityDataField": "battleId",
+          "recordKind": "fixture-battle",
+          "rowSchemaRef": "#/$defs/Row_fixture_battle",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/FixtureAction",
+          "identityDataField": "actionId",
+          "recordKind": "fixture-action",
+          "rowSchemaRef": "#/$defs/Row_fixture_action",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/FixtureDownedRecord",
+          "identityDataField": null,
+          "recordKind": "fixture-downed",
+          "rowSchemaRef": "#/$defs/Row_fixture_downed",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/FixtureSettlement",
+          "identityDataField": "settlementId",
+          "recordKind": "fixture-settlement",
+          "rowSchemaRef": "#/$defs/Row_fixture_settlement",
+          "status": "test-only"
+        }
+      ]
+    },
+    "characters": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "character with isProtagonist=true",
+          "components": [
+            "saveId",
+            "literal:protagonist"
+          ],
+          "keyPath": "indexes.oneProtagonist",
+          "multiEntry": false,
+          "name": "oneProtagonist",
+          "predicate": {
+            "equals": {
+              "data.isProtagonist": true
+            },
+            "recordKind": "character"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "growth",
+          "components": [
+            "saveId",
+            "data.characterId",
+            "data.targetLevel"
+          ],
+          "keyPath": "indexes.growthPerLevel",
+          "multiEntry": false,
+          "name": "growthPerLevel",
+          "predicate": {
+            "recordKind": "growth"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "proficiency",
+          "components": [
+            "saveId",
+            "data.characterId",
+            "data.domainId"
+          ],
+          "keyPath": "indexes.proficiencyPerDomain",
+          "multiEntry": false,
+          "name": "proficiencyPerDomain",
+          "predicate": {
+            "recordKind": "proficiency"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "learned",
+          "components": [
+            "saveId",
+            "data.characterId",
+            "data.abilityId"
+          ],
+          "keyPath": "indexes.learnedPerAbility",
+          "multiEntry": false,
+          "name": "learnedPerAbility",
+          "predicate": {
+            "recordKind": "learned"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "activity-lock",
+          "components": [
+            "saveId",
+            "data.characterId"
+          ],
+          "keyPath": "indexes.activityByCharacter",
+          "multiEntry": false,
+          "name": "activityByCharacter",
+          "predicate": {
+            "recordKind": "activity-lock"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/Character",
+          "identityDataField": "characterId",
+          "recordKind": "character",
+          "rowSchemaRef": "#/$defs/Row_character",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/GrowthRecord",
+          "identityDataField": null,
+          "recordKind": "growth",
+          "rowSchemaRef": "#/$defs/Row_growth",
+          "status": "domain-proposed"
+        },
+        {
+          "dataSchemaRef": "#/$defs/Proficiency",
+          "identityDataField": null,
+          "recordKind": "proficiency",
+          "rowSchemaRef": "#/$defs/Row_proficiency",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/LearnedAbility",
+          "identityDataField": null,
+          "recordKind": "learned",
+          "rowSchemaRef": "#/$defs/Row_learned",
+          "status": "domain-proposed"
+        },
+        {
+          "dataSchemaRef": "#/$defs/ActivityLock",
+          "identityDataField": "characterId",
+          "recordKind": "activity-lock",
+          "rowSchemaRef": "#/$defs/Row_activity_lock",
+          "status": "core-proposed"
+        }
+      ]
+    },
+    "chronicleIndex": {
+      "autoIncrement": false,
+      "indexes": [],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/ChronicleMilestone",
+          "identityDataField": "milestoneId",
+          "recordKind": "milestone",
+          "rowSchemaRef": "#/$defs/Row_milestone",
+          "status": "domain-proposed"
+        }
+      ]
+    },
+    "commands": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "command",
+          "components": [
+            "saveId",
+            "data.intentId"
+          ],
+          "keyPath": "indexes.intent",
+          "multiEntry": false,
+          "name": "intent",
+          "predicate": {
+            "recordKind": "command"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "command",
+          "components": [
+            "saveId",
+            "data.commandSequence"
+          ],
+          "keyPath": "indexes.sequence",
+          "multiEntry": false,
+          "name": "sequence",
+          "predicate": {
+            "recordKind": "command"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "command with nonnull effectiveSimMs",
+          "components": [
+            "saveId",
+            "data.effectiveSimMs",
+            "data.commandSequence"
+          ],
+          "keyPath": "indexes.effectiveOrder",
+          "multiEntry": false,
+          "name": "effectiveOrder",
+          "predicate": {
+            "notEquals": {
+              "data.effectiveSimMs": null
+            },
+            "recordKind": "command"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "control-audit",
+          "components": [
+            "saveId",
+            "data.controlIntentId"
+          ],
+          "keyPath": "indexes.controlIntent",
+          "multiEntry": false,
+          "name": "controlIntent",
+          "predicate": {
+            "recordKind": "control-audit"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "control-audit",
+          "components": [
+            "saveId",
+            "data.controlSequence"
+          ],
+          "keyPath": "indexes.controlSequence",
+          "multiEntry": false,
+          "name": "controlSequence",
+          "predicate": {
+            "recordKind": "control-audit"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "control-audit",
+          "components": [
+            "saveId",
+            "data.decisionId"
+          ],
+          "keyPath": "indexes.finalClockDecision",
+          "multiEntry": false,
+          "name": "finalClockDecision",
+          "predicate": {
+            "equals": {
+              "data.controlKind": "CLOCK_DECISION",
+              "data.outcome": "APPLIED"
+            },
+            "in": {
+              "data.choice": [
+                "CONFIRM_ELAPSED",
+                "REANCHOR_WITHOUT_ELAPSED"
+              ]
+            },
+            "recordKind": "control-audit"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/Command",
+          "identityDataField": "commandId",
+          "recordKind": "command",
+          "rowSchemaRef": "#/$defs/Row_command",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/ControlAudit",
+          "identityDataField": "controlId",
+          "recordKind": "control-audit",
+          "rowSchemaRef": "#/$defs/Row_control_audit",
+          "status": "core-proposed"
+        }
+      ]
+    },
+    "expeditionLogs": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "log",
+          "components": [
+            "saveId",
+            "data.expeditionId",
+            "data.logOrdinal"
+          ],
+          "keyPath": "indexes.byExpedition",
+          "multiEntry": false,
+          "name": "byExpedition",
+          "predicate": {
+            "recordKind": "log"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/ExpeditionLog",
+          "identityDataField": null,
+          "recordKind": "log",
+          "rowSchemaRef": "#/$defs/Row_log",
+          "status": "display-proposed"
+        }
+      ]
+    },
+    "items": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "item",
+          "components": [
+            "saveId",
+            "data.ownerContainerId"
+          ],
+          "keyPath": "indexes.ownerContainer",
+          "multiEntry": false,
+          "name": "ownerContainer",
+          "predicate": {
+            "recordKind": "item"
+          },
+          "unique": false
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/ItemRecord",
+          "identityDataField": "itemId",
+          "recordKind": "item",
+          "rowSchemaRef": "#/$defs/Row_item",
+          "status": "domain-proposed"
+        },
+        {
+          "dataSchemaRef": "#/$defs/ItemContainer",
+          "identityDataField": "containerId",
+          "recordKind": "container",
+          "rowSchemaRef": "#/$defs/Row_container",
+          "status": "domain-proposed"
+        }
+      ]
+    },
+    "manifest": {
+      "autoIncrement": false,
+      "indexes": [],
+      "keyPath": "saveId",
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/Manifest",
+          "identityDataField": "saveId",
+          "recordKind": "manifest",
+          "rowSchemaRef": "#/$defs/Row_manifest",
+          "status": "core"
+        }
+      ]
+    },
+    "pendingEvents": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "event",
+          "components": [
+            "saveId",
+            "data.dueSimMs",
+            "data.phase",
+            "data.sourceId",
+            "data.sourceOrdinal",
+            "data.eventId"
+          ],
+          "keyPath": "indexes.eventOrder",
+          "multiEntry": false,
+          "name": "eventOrder",
+          "predicate": {
+            "recordKind": "event"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "event",
+          "components": [
+            "saveId",
+            "data.sourceId",
+            "data.sourceOrdinal"
+          ],
+          "keyPath": "indexes.sourceOrdinal",
+          "multiEntry": false,
+          "name": "sourceOrdinal",
+          "predicate": {
+            "recordKind": "event"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/EventEnvelope",
+          "identityDataField": "eventId",
+          "recordKind": "event",
+          "rowSchemaRef": "#/$defs/Row_event",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/SourceOrdinal",
+          "identityDataField": "sourceId",
+          "recordKind": "source-ordinal",
+          "rowSchemaRef": "#/$defs/Row_source_ordinal",
+          "status": "core"
+        }
+      ]
+    },
+    "quests": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "quest-evidence",
+          "components": [
+            "saveId",
+            "data.questInstanceId",
+            "data.objectiveId",
+            "data.sourceEventId"
+          ],
+          "keyPath": "indexes.evidenceSource",
+          "multiEntry": false,
+          "name": "evidenceSource",
+          "predicate": {
+            "recordKind": "quest-evidence"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/QuestInstance",
+          "identityDataField": "questInstanceId",
+          "recordKind": "quest",
+          "rowSchemaRef": "#/$defs/Row_quest",
+          "status": "domain-proposed"
+        },
+        {
+          "dataSchemaRef": "#/$defs/QuestEvidence",
+          "identityDataField": "evidenceId",
+          "recordKind": "quest-evidence",
+          "rowSchemaRef": "#/$defs/Row_quest_evidence",
+          "status": "domain-proposed"
+        }
+      ]
+    },
+    "receipts": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "receipt",
+          "components": [
+            "saveId",
+            "data.businessUniqueKey"
+          ],
+          "keyPath": "indexes.businessKey",
+          "multiEntry": false,
+          "name": "businessKey",
+          "predicate": {
+            "recordKind": "receipt"
+          },
+          "unique": true
+        },
+        {
+          "appliesWhen": "event-ledger",
+          "components": [
+            "saveId",
+            "data.sourceId",
+            "data.sourceOrdinal"
+          ],
+          "keyPath": "indexes.eventOrdinalLedger",
+          "multiEntry": false,
+          "name": "eventOrdinalLedger",
+          "predicate": {
+            "recordKind": "event-ledger"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/Receipt",
+          "identityDataField": "receiptId",
+          "recordKind": "receipt",
+          "rowSchemaRef": "#/$defs/Row_receipt",
+          "status": "test-only"
+        },
+        {
+          "dataSchemaRef": "#/$defs/EventLedger",
+          "identityDataField": "eventId",
+          "recordKind": "event-ledger",
+          "rowSchemaRef": "#/$defs/Row_event_ledger",
+          "status": "core"
+        }
+      ]
+    },
+    "rngStreams": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "rng-stream",
+          "components": [
+            "saveId",
+            "data.scope",
+            "data.stableInstanceId",
+            "data.sequenceDomain",
+            "data.rngVersion"
+          ],
+          "keyPath": "indexes.streamScope",
+          "multiEntry": false,
+          "name": "streamScope",
+          "predicate": {
+            "recordKind": "rng-stream"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/RngStream",
+          "identityDataField": "rngStreamId",
+          "recordKind": "rng-stream",
+          "rowSchemaRef": "#/$defs/Row_rng_stream",
+          "status": "core"
+        }
+      ]
+    },
+    "townJobs": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "town-job with characterId",
+          "components": [
+            "saveId",
+            "data.characterId"
+          ],
+          "keyPath": "indexes.jobByCharacter",
+          "multiEntry": false,
+          "name": "jobByCharacter",
+          "predicate": {
+            "exists": [
+              "data.characterId"
+            ],
+            "recordKind": "town-job"
+          },
+          "unique": false
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/TownJob",
+          "identityDataField": "jobId",
+          "recordKind": "town-job",
+          "rowSchemaRef": "#/$defs/Row_town_job",
+          "status": "domain-proposed"
+        }
+      ]
+    },
+    "wallets": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "wallet",
+          "components": [
+            "saveId",
+            "data.walletId",
+            "data.currencyId"
+          ],
+          "keyPath": "indexes.walletCurrency",
+          "multiEntry": false,
+          "name": "walletCurrency",
+          "predicate": {
+            "recordKind": "wallet"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/Wallet",
+          "identityDataField": null,
+          "recordKind": "wallet",
+          "rowSchemaRef": "#/$defs/Row_wallet",
+          "status": "domain-proposed"
+        }
+      ]
+    },
+    "worldState": {
+      "autoIncrement": false,
+      "indexes": [
+        {
+          "appliesWhen": "causal-barrier",
+          "components": [
+            "saveId",
+            "literal:barrier"
+          ],
+          "keyPath": "indexes.oneBarrier",
+          "multiEntry": false,
+          "name": "oneBarrier",
+          "predicate": {
+            "recordKind": "causal-barrier"
+          },
+          "unique": true
+        }
+      ],
+      "keyPath": [
+        "saveId",
+        "recordKind",
+        "recordId"
+      ],
+      "records": [
+        {
+          "dataSchemaRef": "#/$defs/WorldFact",
+          "identityDataField": "worldFactId",
+          "recordKind": "world-fact",
+          "rowSchemaRef": "#/$defs/Row_world_fact",
+          "status": "domain-proposed"
+        },
+        {
+          "dataSchemaRef": "#/$defs/CausalBarrier",
+          "identityDataField": "eventId",
+          "recordKind": "causal-barrier",
+          "rowSchemaRef": "#/$defs/Row_causal_barrier",
+          "status": "core"
+        }
+      ]
+    }
+  },
+  "version": "idb-kernel-layout-rc2"
+}

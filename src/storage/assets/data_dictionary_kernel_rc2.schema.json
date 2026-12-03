@@ -1,0 +1,5408 @@
+{
+  "$defs": {
+    "ActivityLock": {
+      "additionalProperties": false,
+      "properties": {
+        "acquiredAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "activityId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "activityKind": {
+          "enum": [
+            "EXPEDITION",
+            "TREATMENT",
+            "LEARNING"
+          ]
+        },
+        "characterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "characterId",
+        "activityKind",
+        "activityId",
+        "acquiredAtSimMs"
+      ],
+      "type": "object"
+    },
+    "Attributes": {
+      "additionalProperties": false,
+      "properties": {
+        "AGI": {
+          "maximum": 100,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "DEX": {
+          "maximum": 100,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "INT": {
+          "maximum": 100,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "STR": {
+          "maximum": 100,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "VIT": {
+          "maximum": 100,
+          "minimum": 5,
+          "type": "integer"
+        },
+        "WIS": {
+          "maximum": 100,
+          "minimum": 5,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "STR",
+        "VIT",
+        "DEX",
+        "AGI",
+        "INT",
+        "WIS"
+      ],
+      "type": "object"
+    },
+    "BusinessTuple": {
+      "items": {
+        "anyOf": [
+          {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        ]
+      },
+      "maxItems": 12,
+      "minItems": 2,
+      "type": "array"
+    },
+    "CausalBarrier": {
+      "additionalProperties": false,
+      "properties": {
+        "dueSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "reasonCode": {
+          "const": "WP_CAUSAL_BARRIER"
+        },
+        "sourceModule": {
+          "const": "wp"
+        }
+      },
+      "required": [
+        "dueSimMs",
+        "eventId",
+        "reasonCode",
+        "sourceModule"
+      ],
+      "type": "object"
+    },
+    "Character": {
+      "additionalProperties": false,
+      "properties": {
+        "baseAttributes": {
+          "$ref": "#/$defs/Attributes"
+        },
+        "characterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "characterLevel": {
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "contentVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "currentExp": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currentHP": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currentMP": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "growthRuleVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "growthSeed": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "hpGrowthTrait": {
+          "additionalProperties": false,
+          "properties": {
+            "hpTilt10": {
+              "maximum": 10,
+              "minimum": -10,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "hpTilt10"
+          ],
+          "type": "object"
+        },
+        "injuryGrade": {
+          "enum": [
+            "NONE",
+            "MINOR",
+            "MODERATE",
+            "SEVERE",
+            "CRITICAL"
+          ]
+        },
+        "innateTalentIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "isProtagonist": {
+          "type": "boolean"
+        },
+        "lifeState": {
+          "enum": [
+            "ALIVE",
+            "MISSING",
+            "DEAD"
+          ]
+        },
+        "mpGrowthTrait": {
+          "additionalProperties": false,
+          "properties": {
+            "mpTiltPct": {
+              "maximum": 40,
+              "minimum": -40,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "mpTiltPct"
+          ],
+          "type": "object"
+        },
+        "speciesId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "traumaLoad": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unspentAttributePoints": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "characterId",
+        "isProtagonist",
+        "speciesId",
+        "characterLevel",
+        "currentExp",
+        "baseAttributes",
+        "unspentAttributePoints",
+        "innateTalentIds",
+        "growthSeed",
+        "hpGrowthTrait",
+        "mpGrowthTrait",
+        "growthRuleVersion",
+        "lifeState",
+        "injuryGrade",
+        "traumaLoad",
+        "currentHP",
+        "currentMP",
+        "contentVersion"
+      ],
+      "type": "object"
+    },
+    "ChronicleMilestone": {
+      "additionalProperties": false,
+      "properties": {
+        "factRefs": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "milestoneId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceEventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "subjectIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "milestoneId",
+        "sourceEventId",
+        "subjectIds",
+        "factRefs"
+      ],
+      "type": "object"
+    },
+    "Command": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "DURABLE_PENDING",
+                  "PROCESSING"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "terminalOrderKey"
+                  ]
+                },
+                {
+                  "required": [
+                    "cancellationAuditId"
+                  ]
+                },
+                {
+                  "required": [
+                    "resultOrReason"
+                  ]
+                },
+                {
+                  "required": [
+                    "receiptId"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "COMMITTED",
+                  "REJECTED_WITH_REASON"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "cancellationAuditId"
+              ]
+            },
+            "properties": {
+              "effectiveSimMs": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "terminalOrderKey",
+              "resultOrReason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "CANCELLED_BY_USER"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "terminalOrderKey"
+                  ]
+                },
+                {
+                  "required": [
+                    "receiptId"
+                  ]
+                },
+                {
+                  "required": [
+                    "blockedReason"
+                  ]
+                }
+              ]
+            },
+            "required": [
+              "cancellationAuditId",
+              "resultOrReason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "effectiveSimMs": {
+                "type": "null"
+              },
+              "status": {
+                "enum": [
+                  "DURABLE_PENDING",
+                  "PROCESSING"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "blockedReason": {
+                "const": "WAITING_CLOCK_CONFIRMATION"
+              }
+            },
+            "required": [
+              "blockedReason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "effectiveSimMs": {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "properties": {
+                "blockedReason": {
+                  "const": "WAITING_CLOCK_CONFIRMATION"
+                }
+              },
+              "required": [
+                "blockedReason"
+              ]
+            }
+          }
+        }
+      ],
+      "properties": {
+        "args": {
+          "$ref": "#/$defs/FixtureCommandArgs"
+        },
+        "argsSchemaVersion": {
+          "const": "fixture-command-v1"
+        },
+        "blockedReason": {
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "type": "string"
+        },
+        "cancellationAuditId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "commandId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "commandSequence": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "effectiveSimMs": {
+          "anyOf": [
+            {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "intentId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "intentType": {
+          "const": "fixture.command"
+        },
+        "preconditionVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "receiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "receivedWallUtcMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "requestHash": {
+          "$ref": "#/$defs/Hash256"
+        },
+        "resultOrReason": {
+          "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DURABLE_PENDING",
+            "PROCESSING",
+            "COMMITTED",
+            "REJECTED_WITH_REASON",
+            "CANCELLED_BY_USER"
+          ]
+        },
+        "terminalOrderKey": {
+          "$ref": "#/$defs/CommandOrderKey"
+        }
+      },
+      "required": [
+        "commandId",
+        "intentId",
+        "commandSequence",
+        "intentType",
+        "argsSchemaVersion",
+        "args",
+        "receivedWallUtcMs",
+        "effectiveSimMs",
+        "status",
+        "requestHash"
+      ],
+      "type": "object"
+    },
+    "CommandOrderKey": {
+      "additionalProperties": false,
+      "properties": {
+        "commandSequence": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "effectOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lane": {
+          "const": 1
+        },
+        "simMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "simMs",
+        "lane",
+        "commandSequence",
+        "effectOrdinal"
+      ],
+      "type": "object"
+    },
+    "ControlAudit": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "admittedDeltaMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "boundCommandIds": {
+              "items": {
+                "$ref": "#/$defs/MachineId"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "choice": {
+              "enum": [
+                "CONFIRM_ELAPSED",
+                "REANCHOR_WITHOUT_ELAPSED",
+                "DEFER"
+              ]
+            },
+            "controlId": {
+              "$ref": "#/$defs/MachineId"
+            },
+            "controlIntentId": {
+              "$ref": "#/$defs/MachineId"
+            },
+            "controlKind": {
+              "const": "CLOCK_DECISION"
+            },
+            "controlSequence": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "decisionId": {
+              "$ref": "#/$defs/MachineId"
+            },
+            "fromTrustedWallUtcMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "observedCursorMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "observedEndWallUtcMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "observedTargetMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "outcome": {
+              "enum": [
+                "APPLIED",
+                "REJECTED"
+              ]
+            },
+            "receivedWallUtcMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "requestHash": {
+              "$ref": "#/$defs/Hash256"
+            },
+            "resultCode": {
+              "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "controlId",
+            "controlIntentId",
+            "controlSequence",
+            "requestHash",
+            "receivedWallUtcMs",
+            "observedCursorMs",
+            "observedTargetMs",
+            "outcome",
+            "resultCode",
+            "controlKind",
+            "decisionId",
+            "choice",
+            "fromTrustedWallUtcMs",
+            "observedEndWallUtcMs",
+            "admittedDeltaMs",
+            "boundCommandIds"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "controlId": {
+              "$ref": "#/$defs/MachineId"
+            },
+            "controlIntentId": {
+              "$ref": "#/$defs/MachineId"
+            },
+            "controlKind": {
+              "const": "CANCEL_COMMAND"
+            },
+            "controlSequence": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "observedCursorMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "observedTargetMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "outcome": {
+              "enum": [
+                "APPLIED",
+                "REJECTED"
+              ]
+            },
+            "receivedWallUtcMs": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "requestHash": {
+              "$ref": "#/$defs/Hash256"
+            },
+            "resultCode": {
+              "pattern": "^[A-Z][A-Z0-9_]{0,127}$",
+              "type": "string"
+            },
+            "targetCommandId": {
+              "$ref": "#/$defs/MachineId"
+            }
+          },
+          "required": [
+            "controlId",
+            "controlIntentId",
+            "controlSequence",
+            "requestHash",
+            "receivedWallUtcMs",
+            "observedCursorMs",
+            "observedTargetMs",
+            "outcome",
+            "resultCode",
+            "controlKind",
+            "targetCommandId"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "EventEnvelope": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.action"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureEventPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v1"
+              },
+              "phase": {
+                "const": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.fact"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureEventPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v1"
+              },
+              "phase": {
+                "const": 20
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.wp"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureEventPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v1"
+              },
+              "phase": {
+                "const": 30
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.aggregate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureEventPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v1"
+              },
+              "phase": {
+                "const": 40
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.action.started"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureActionStartedPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.action.resolved"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureActionTerminalPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.action.interrupted"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureActionTerminalPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.party.downed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureDownedPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.town.completed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureTownCompletePayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.quest.fact"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureQuestFactPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 20
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.item.transfer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureSupplyTransferPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 20
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "eventType": {
+                "const": "fixture.wallet.effect"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/FixtureWalletEffectPayload"
+              },
+              "payloadSchemaVersion": {
+                "const": "fixture-event-v2"
+              },
+              "phase": {
+                "const": 20
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "causationId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correlationId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "dueSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "eventType": {
+          "enum": [
+            "fixture.action",
+            "fixture.fact",
+            "fixture.wp",
+            "fixture.aggregate",
+            "fixture.action.started",
+            "fixture.action.resolved",
+            "fixture.action.interrupted",
+            "fixture.party.downed",
+            "fixture.town.completed",
+            "fixture.quest.fact",
+            "fixture.item.transfer",
+            "fixture.wallet.effect"
+          ]
+        },
+        "idempotencyKey": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "payload": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FixtureEventPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureEventPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureEventPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureEventPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureActionStartedPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureActionTerminalPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureActionTerminalPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureDownedPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureTownCompletePayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureQuestFactPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureSupplyTransferPayload"
+            },
+            {
+              "$ref": "#/$defs/FixtureWalletEffectPayload"
+            }
+          ]
+        },
+        "payloadSchemaVersion": {
+          "enum": [
+            "fixture-event-v1",
+            "fixture-event-v2"
+          ]
+        },
+        "phase": {
+          "enum": [
+            10,
+            20,
+            30,
+            40
+          ]
+        },
+        "rngStreamId": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rulesetVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sourceRevision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "eventId",
+        "dueSimMs",
+        "phase",
+        "sourceId",
+        "sourceOrdinal",
+        "eventType",
+        "payloadSchemaVersion",
+        "payload",
+        "causationId",
+        "correlationId",
+        "idempotencyKey",
+        "rulesetVersion",
+        "rngStreamId"
+      ],
+      "type": "object"
+    },
+    "EventKey": {
+      "items": false,
+      "maxItems": 5,
+      "minItems": 5,
+      "prefixItems": [
+        {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "enum": [
+            10,
+            20,
+            30,
+            40
+          ]
+        },
+        {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      ],
+      "type": "array"
+    },
+    "EventLedger": {
+      "additionalProperties": false,
+      "properties": {
+        "envelopeHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "eventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "terminalOrderKey": {
+          "$ref": "#/$defs/LogicalOrderKey"
+        },
+        "terminalState": {
+          "enum": [
+            "RESOLVED",
+            "CANCELLED"
+          ]
+        }
+      },
+      "required": [
+        "eventId",
+        "sourceId",
+        "sourceOrdinal",
+        "envelopeHash",
+        "terminalState",
+        "terminalOrderKey"
+      ],
+      "type": "object"
+    },
+    "EventOrderKey": {
+      "additionalProperties": false,
+      "properties": {
+        "effectOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "eventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "lane": {
+          "const": 0
+        },
+        "phase": {
+          "enum": [
+            10,
+            20,
+            30,
+            40
+          ]
+        },
+        "simMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sourceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "simMs",
+        "lane",
+        "phase",
+        "sourceId",
+        "sourceOrdinal",
+        "eventId",
+        "effectOrdinal"
+      ],
+      "type": "object"
+    },
+    "ExpeditionLog": {
+      "additionalProperties": false,
+      "properties": {
+        "displayText": {
+          "type": "string"
+        },
+        "expeditionId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "logOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "expeditionId",
+        "logOrdinal",
+        "displayText"
+      ],
+      "type": "object"
+    },
+    "FixtureAction": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "terminalReceiptId"
+                  ]
+                },
+                {
+                  "required": [
+                    "terminalOrderKey"
+                  ]
+                }
+              ]
+            }
+          },
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "RESOLVED",
+                  "INTERRUPTED"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "terminalReceiptId",
+              "terminalOrderKey"
+            ]
+          }
+        }
+      ],
+      "properties": {
+        "actionId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "actionOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "actorCharacterId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "battleId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "costReceiptId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "dueSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mpCost": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "startedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "STARTED",
+            "RESOLVED",
+            "INTERRUPTED"
+          ]
+        },
+        "terminalOrderKey": {
+          "$ref": "#/$defs/LogicalOrderKey"
+        },
+        "terminalReceiptId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "actionId",
+        "battleId",
+        "actorCharacterId",
+        "state",
+        "startedAtSimMs",
+        "dueSimMs",
+        "mpCost",
+        "actionOrdinal",
+        "costReceiptId"
+      ],
+      "type": "object"
+    },
+    "FixtureActionStartedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "actionId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "actorId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "battleId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "dueSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mpCost": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "supplyItemId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "supplyQty": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "actionId",
+        "battleId",
+        "actorId",
+        "mpCost",
+        "dueSimMs"
+      ],
+      "type": "object"
+    },
+    "FixtureActionTerminalPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "actionId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "actorId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "battleId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "actionId",
+        "battleId",
+        "actorId"
+      ],
+      "type": "object"
+    },
+    "FixtureBattle": {
+      "additionalProperties": false,
+      "properties": {
+        "battleId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "expeditionId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "participantCharacterIds": {
+          "items": {
+            "$ref": "#/$defs/MachineId"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "state": {
+          "enum": [
+            "ACTIVE",
+            "ENDED"
+          ]
+        }
+      },
+      "required": [
+        "battleId",
+        "expeditionId",
+        "state",
+        "participantCharacterIds"
+      ],
+      "type": "object"
+    },
+    "FixtureCommandArgs": {
+      "additionalProperties": false,
+      "properties": {
+        "caseId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "targetId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "caseId",
+        "targetId"
+      ],
+      "type": "object"
+    },
+    "FixtureDownedPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "battleId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "characterIds": {
+          "items": {
+            "$ref": "#/$defs/MachineId"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "expeditionId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "expeditionId",
+        "battleId",
+        "characterIds"
+      ],
+      "type": "object"
+    },
+    "FixtureDownedRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "characterId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "downedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expeditionId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "receiptId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "sourceEventId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "expeditionId",
+        "characterId",
+        "sourceEventId",
+        "downedAtSimMs",
+        "receiptId"
+      ],
+      "type": "object"
+    },
+    "FixtureEffect": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "maximum": 9007199254740991,
+          "minimum": -9007199254740991,
+          "type": "integer"
+        },
+        "caseId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "effectCode": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "subjectId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "caseId",
+        "effectCode",
+        "subjectId",
+        "amount"
+      ],
+      "type": "object"
+    },
+    "FixtureEventPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "caseId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "token": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "caseId",
+        "token"
+      ],
+      "type": "object"
+    },
+    "FixtureExpedition": {
+      "additionalProperties": false,
+      "properties": {
+        "departureSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "downedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expeditionId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "expeditionStatus": {
+          "enum": [
+            "DEPARTING",
+            "TRAVELING",
+            "EXPLORING",
+            "ENCOUNTER",
+            "EVENT_HANDLING",
+            "RESTING",
+            "DISENGAGING",
+            "RESCUING",
+            "RETURNING",
+            "SETTLING",
+            "COMPLETED"
+          ]
+        },
+        "firstDownedCharacterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "partyCharacterIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "retreatLocked": {
+          "type": "boolean"
+        },
+        "returnRequested": {
+          "type": "boolean"
+        },
+        "settlementId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "expeditionId",
+        "partyCharacterIds",
+        "expeditionStatus",
+        "retreatLocked",
+        "returnRequested",
+        "departureSimMs"
+      ],
+      "type": "object"
+    },
+    "FixtureQuestFactPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "objectiveId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "questInstanceId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "sourceReceiptId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "questInstanceId",
+        "objectiveId",
+        "sourceReceiptId"
+      ],
+      "type": "object"
+    },
+    "FixtureSettlement": {
+      "additionalProperties": false,
+      "properties": {
+        "elapsedMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expeditionId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "lostItemIds": {
+          "items": {
+            "$ref": "#/$defs/MachineId"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "returnedItemIds": {
+          "items": {
+            "$ref": "#/$defs/MachineId"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "settlementId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "settlementReceiptId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "expeditionId",
+        "settlementId",
+        "elapsedMs",
+        "returnedItemIds",
+        "lostItemIds",
+        "settlementReceiptId"
+      ],
+      "type": "object"
+    },
+    "FixtureSupplyTransferPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "fromContainerId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "itemId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "quantity": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "toContainerId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "transferId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "transferId",
+        "itemId",
+        "fromContainerId",
+        "toContainerId",
+        "quantity"
+      ],
+      "type": "object"
+    },
+    "FixtureTownCompletePayload": {
+      "additionalProperties": false,
+      "properties": {
+        "expectedRuleVersion": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "jobId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "jobId",
+        "expectedRuleVersion"
+      ],
+      "type": "object"
+    },
+    "FixtureWalletEffectPayload": {
+      "additionalProperties": false,
+      "properties": {
+        "amountMinorUnits": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "currencyId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "direction": {
+          "enum": [
+            "CREDIT",
+            "DEBIT"
+          ]
+        },
+        "paymentId": {
+          "$ref": "#/$defs/MachineId"
+        },
+        "walletId": {
+          "$ref": "#/$defs/MachineId"
+        }
+      },
+      "required": [
+        "walletId",
+        "currencyId",
+        "paymentId",
+        "amountMinorUnits",
+        "direction"
+      ],
+      "type": "object"
+    },
+    "GrowthRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "characterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "growthRuleVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "hpInc": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "mpInc": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sourceReceiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "targetLevel": {
+          "maximum": 100,
+          "minimum": 2,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "characterId",
+        "targetLevel",
+        "hpInc",
+        "mpInc",
+        "growthRuleVersion",
+        "sourceReceiptId"
+      ],
+      "type": "object"
+    },
+    "Hash256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "ItemContainer": {
+      "additionalProperties": false,
+      "properties": {
+        "containerId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "expeditionId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "TOWN_STORAGE",
+            "CHARACTER_EQUIPPED",
+            "EXPEDITION_SUPPLY",
+            "EXPEDITION_CARGO",
+            "SCENE_LOOT",
+            "LOST",
+            "CONSUMED"
+          ]
+        },
+        "ownerId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "version": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "containerId",
+        "kind",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ItemRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "acquiredAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "definitionId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "definitionVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "itemId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "itemVersion": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ownerContainerId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "quantity": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sourceItemLineageId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceOccurrenceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "stackKey": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "itemId",
+        "definitionId",
+        "definitionVersion",
+        "quantity",
+        "stackKey",
+        "ownerContainerId",
+        "itemVersion"
+      ],
+      "type": "object"
+    },
+    "LearnedAbility": {
+      "additionalProperties": false,
+      "properties": {
+        "abilityId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "characterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "learnedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sourceReceiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "characterId",
+        "abilityId",
+        "learnedAtSimMs",
+        "sourceReceiptId"
+      ],
+      "type": "object"
+    },
+    "LogicalOrderKey": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/EventOrderKey"
+        },
+        {
+          "$ref": "#/$defs/CommandOrderKey"
+        }
+      ]
+    },
+    "MachineId": {
+      "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+      "type": "string"
+    },
+    "Manifest": {
+      "additionalProperties": false,
+      "properties": {
+        "admittedTargetSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "canonicalStateHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "canonicalStateHashVersion": {
+          "const": "canonical-state-v1"
+        },
+        "checkpointIntegrityHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "commitVersion": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "contentVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "lastObservedWallUtcMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nextCommandSequence": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "nextControlSequence": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "nextTimeDecisionOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "openTimestamp": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpenTimestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pendingTimeDecision": {
+          "$ref": "#/$defs/PendingTimeDecision"
+        },
+        "proficiencyTableVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "profile": {
+          "const": "REFERENCE_ONLY"
+        },
+        "rngVersion": {
+          "const": "xoshiro128ss-v1"
+        },
+        "rulesetVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "saveSchemaVersion": {
+          "const": "save-schema-v1-rc2"
+        },
+        "simCursorMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "storageMigrationStatus": {
+          "enum": [
+            "READY",
+            "MIGRATION_REQUIRED"
+          ]
+        },
+        "trustedWallUtcMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "worldSeed": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "worldTimeScaleVersion": {
+          "const": "world-time-v1"
+        },
+        "wpMode": {
+          "enum": [
+            "DISABLED",
+            "ENABLED",
+            "FAULTED_WAITING_RECOVERY"
+          ]
+        }
+      },
+      "required": [
+        "saveId",
+        "saveSchemaVersion",
+        "commitVersion",
+        "simCursorMs",
+        "admittedTargetSimMs",
+        "trustedWallUtcMs",
+        "worldTimeScaleVersion",
+        "worldSeed",
+        "rulesetVersion",
+        "contentVersion",
+        "rngVersion",
+        "proficiencyTableVersion",
+        "canonicalStateHashVersion",
+        "canonicalStateHash",
+        "checkpointIntegrityHash",
+        "storageMigrationStatus",
+        "nextCommandSequence",
+        "openTimestamp",
+        "profile",
+        "nextControlSequence",
+        "nextTimeDecisionOrdinal",
+        "wpMode"
+      ],
+      "type": "object"
+    },
+    "OpenTimestamp": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "lane": {
+                "const": "EVENTS"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "lastCommandSequence"
+              ]
+            }
+          }
+        }
+      ],
+      "properties": {
+        "lane": {
+          "enum": [
+            "EVENTS",
+            "COMMANDS"
+          ]
+        },
+        "lastCommandSequence": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "lastEventKey": {
+          "$ref": "#/$defs/EventKey"
+        },
+        "simMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "simMs",
+        "lane"
+      ],
+      "type": "object"
+    },
+    "Origin": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "EVENT"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "COMMAND"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PendingTimeDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "decisionId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "fromTrustedWallUtcMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observedEndWallUtcMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proposedElapsedMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "enum": [
+            "BACKWARD",
+            "SUSPICIOUS_FORWARD"
+          ]
+        },
+        "status": {
+          "const": "UNRESOLVED"
+        }
+      },
+      "required": [
+        "decisionId",
+        "fromTrustedWallUtcMs",
+        "observedEndWallUtcMs",
+        "proposedElapsedMs",
+        "reason",
+        "status"
+      ],
+      "type": "object"
+    },
+    "Proficiency": {
+      "additionalProperties": false,
+      "properties": {
+        "characterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "domainId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "level": {
+          "maximum": 20,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "proficiencyTableVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "progressQ": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "characterId",
+        "domainId",
+        "level",
+        "progressQ",
+        "proficiencyTableVersion"
+      ],
+      "type": "object"
+    },
+    "QuestEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "committedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evidenceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "itemTransferReceiptIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "objectiveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "participantCharacterIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "questInstanceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "schemaVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceEventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceModule": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceOrderKey": {
+          "$ref": "#/$defs/LogicalOrderKey"
+        },
+        "worldFactIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "evidenceId",
+        "questInstanceId",
+        "objectiveId",
+        "sourceEventId",
+        "sourceModule",
+        "sourceOrderKey",
+        "committedAtSimMs",
+        "participantCharacterIds",
+        "worldFactIds",
+        "itemTransferReceiptIds",
+        "schemaVersion"
+      ],
+      "type": "object"
+    },
+    "QuestInstance": {
+      "additionalProperties": false,
+      "properties": {
+        "acceptedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "acceptedOrderKey": {
+          "$ref": "#/$defs/LogicalOrderKey"
+        },
+        "evidenceReceiptIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "objectiveCounts": {
+          "items": {
+            "$ref": "#/$defs/QuestObjectiveCount"
+          },
+          "type": "array"
+        },
+        "questId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "questInstanceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "questVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rewardReceiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "settledAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "HIDDEN",
+            "AVAILABLE",
+            "ACCEPTED",
+            "OBJECTIVES_VERIFIED",
+            "SETTLED",
+            "FAILED_RETRYABLE",
+            "CANCELLED_OPTIONAL"
+          ]
+        },
+        "verifiedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "questInstanceId",
+        "questId",
+        "questVersion",
+        "state",
+        "evidenceReceiptIds",
+        "objectiveCounts",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "QuestObjectiveCount": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "objectiveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "objectiveId",
+        "count"
+      ],
+      "type": "object"
+    },
+    "Receipt": {
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.receipt"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "$ref": "#/$defs/FixtureEffect"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.action-cost"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "actionId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "characterId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "mpCost": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "characterId",
+                  "mpCost"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.action-terminal"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "actionId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "outcome": {
+                    "enum": [
+                      "RESOLVED",
+                      "INTERRUPTED"
+                    ]
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "outcome"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.proficiency"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "actionId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "characterId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "deltaQ": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "domainId": {
+                    "$ref": "#/$defs/MachineId"
+                  }
+                },
+                "required": [
+                  "actionId",
+                  "characterId",
+                  "domainId",
+                  "deltaQ"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.retreat-lock"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "expeditionId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "firstDownedCharacterId": {
+                    "$ref": "#/$defs/MachineId"
+                  }
+                },
+                "required": [
+                  "expeditionId",
+                  "firstDownedCharacterId"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.item-transfer"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "fromContainerId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "itemId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "quantity": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "toContainerId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "transferId": {
+                    "$ref": "#/$defs/MachineId"
+                  }
+                },
+                "required": [
+                  "transferId",
+                  "itemId",
+                  "fromContainerId",
+                  "toContainerId",
+                  "quantity"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.wallet-payment"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "amountMinorUnits": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "currencyId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "direction": {
+                    "enum": [
+                      "CREDIT",
+                      "DEBIT"
+                    ]
+                  },
+                  "paymentId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "walletId": {
+                    "$ref": "#/$defs/MachineId"
+                  }
+                },
+                "required": [
+                  "paymentId",
+                  "walletId",
+                  "currencyId",
+                  "direction",
+                  "amountMinorUnits"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.settlement"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "expeditionId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "settlementId": {
+                    "$ref": "#/$defs/MachineId"
+                  }
+                },
+                "required": [
+                  "settlementId",
+                  "expeditionId"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "receiptType": {
+                "const": "fixture.quest-reward"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "effect": {
+                "additionalProperties": false,
+                "properties": {
+                  "grantId": {
+                    "$ref": "#/$defs/MachineId"
+                  },
+                  "questInstanceId": {
+                    "$ref": "#/$defs/MachineId"
+                  }
+                },
+                "required": [
+                  "questInstanceId",
+                  "grantId"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        }
+      ],
+      "properties": {
+        "businessKeyParts": {
+          "$ref": "#/$defs/BusinessTuple"
+        },
+        "businessUniqueKey": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "committedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "effect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FixtureEffect"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "actionId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "characterId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "mpCost": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "actionId",
+                "characterId",
+                "mpCost"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "actionId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "outcome": {
+                  "enum": [
+                    "RESOLVED",
+                    "INTERRUPTED"
+                  ]
+                }
+              },
+              "required": [
+                "actionId",
+                "outcome"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "actionId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "characterId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "deltaQ": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "domainId": {
+                  "$ref": "#/$defs/MachineId"
+                }
+              },
+              "required": [
+                "actionId",
+                "characterId",
+                "domainId",
+                "deltaQ"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "expeditionId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "firstDownedCharacterId": {
+                  "$ref": "#/$defs/MachineId"
+                }
+              },
+              "required": [
+                "expeditionId",
+                "firstDownedCharacterId"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "fromContainerId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "itemId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "quantity": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "toContainerId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "transferId": {
+                  "$ref": "#/$defs/MachineId"
+                }
+              },
+              "required": [
+                "transferId",
+                "itemId",
+                "fromContainerId",
+                "toContainerId",
+                "quantity"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "amountMinorUnits": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "currencyId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "direction": {
+                  "enum": [
+                    "CREDIT",
+                    "DEBIT"
+                  ]
+                },
+                "paymentId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "walletId": {
+                  "$ref": "#/$defs/MachineId"
+                }
+              },
+              "required": [
+                "paymentId",
+                "walletId",
+                "currencyId",
+                "direction",
+                "amountMinorUnits"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "expeditionId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "settlementId": {
+                  "$ref": "#/$defs/MachineId"
+                }
+              },
+              "required": [
+                "settlementId",
+                "expeditionId"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "grantId": {
+                  "$ref": "#/$defs/MachineId"
+                },
+                "questInstanceId": {
+                  "$ref": "#/$defs/MachineId"
+                }
+              },
+              "required": [
+                "questInstanceId",
+                "grantId"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "entityId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "payloadHash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "receiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "receiptType": {
+          "enum": [
+            "fixture.receipt",
+            "fixture.action-cost",
+            "fixture.action-terminal",
+            "fixture.proficiency",
+            "fixture.retreat-lock",
+            "fixture.item-transfer",
+            "fixture.wallet-payment",
+            "fixture.settlement",
+            "fixture.quest-reward"
+          ]
+        },
+        "ruleVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceOrderKey": {
+          "$ref": "#/$defs/LogicalOrderKey"
+        }
+      },
+      "required": [
+        "receiptId",
+        "receiptType",
+        "origin",
+        "entityId",
+        "ruleVersion",
+        "committedAtSimMs",
+        "sourceOrderKey",
+        "businessKeyParts",
+        "businessUniqueKey",
+        "payloadHash",
+        "effect"
+      ],
+      "type": "object"
+    },
+    "RngStream": {
+      "additionalProperties": false,
+      "properties": {
+        "drawCounter": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rngStreamId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "rngVersion": {
+          "const": "xoshiro128ss-v1"
+        },
+        "scope": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sequenceDomain": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "stableInstanceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "state": {
+          "items": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        }
+      },
+      "required": [
+        "rngStreamId",
+        "scope",
+        "stableInstanceId",
+        "sequenceDomain",
+        "rngVersion",
+        "state",
+        "drawCounter"
+      ],
+      "type": "object"
+    },
+    "Row_activity_lock": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ActivityLock"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "activityByCharacter": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            },
+            "growthPerLevel": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "learnedPerAbility": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "oneProtagonist": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "proficiencyPerDomain": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "activity-lock"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_causal_barrier": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/CausalBarrier"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "oneBarrier": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "const": "barrier"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "causal-barrier"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_character": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Character"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "activityByCharacter": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "growthPerLevel": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "learnedPerAbility": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "oneProtagonist": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "const": "protagonist"
+                }
+              ],
+              "type": "array"
+            },
+            "proficiencyPerDomain": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "character"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_command": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Command"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "effectiveOrder": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "intent": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            },
+            "sequence": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "command"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_container": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ItemContainer"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "ownerContainer": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "container"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_control_audit": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ControlAudit"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "controlIntent": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            },
+            "controlSequence": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "finalClockDecision": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "control-audit"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_event": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/EventEnvelope"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "eventOrder": {
+              "items": false,
+              "maxItems": 6,
+              "minItems": 6,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "enum": [
+                    10,
+                    20,
+                    30,
+                    40
+                  ]
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            },
+            "sourceOrdinal": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "event"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_event_ledger": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/EventLedger"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "businessKey": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "eventOrdinalLedger": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "event-ledger"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_fixture_action": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FixtureAction"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "actionOrdinal": {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "fixture-action"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_fixture_battle": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FixtureBattle"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "fixture-battle"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_fixture_downed": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FixtureDownedRecord"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "fixture-downed"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_fixture_expedition": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FixtureExpedition"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "oneActive": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "const": "active"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "fixture-expedition"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_fixture_settlement": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/FixtureSettlement"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "settlementByExpedition": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "fixture-settlement"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_growth": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/GrowthRecord"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "activityByCharacter": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "growthPerLevel": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "learnedPerAbility": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "oneProtagonist": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "proficiencyPerDomain": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "growth"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_item": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ItemRecord"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "ownerContainer": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "item"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_learned": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/LearnedAbility"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "activityByCharacter": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "growthPerLevel": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "learnedPerAbility": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            },
+            "oneProtagonist": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "proficiencyPerDomain": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "learned"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_log": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ExpeditionLog"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "byExpedition": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "log"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_manifest": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Manifest"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "manifest"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_milestone": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/ChronicleMilestone"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {},
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "milestone"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_proficiency": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Proficiency"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "activityByCharacter": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "growthPerLevel": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "learnedPerAbility": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            "oneProtagonist": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "proficiencyPerDomain": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "proficiency"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_quest": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/QuestInstance"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "evidenceSource": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 4,
+              "minItems": 4,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "quest"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_quest_evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/QuestEvidence"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "evidenceSource": {
+              "items": false,
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "quest-evidence"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_receipt": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Receipt"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "businessKey": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/Hash256"
+                }
+              ],
+              "type": "array"
+            },
+            "eventOrdinalLedger": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "receipt"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_rng_stream": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/RngStream"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "streamScope": {
+              "items": false,
+              "maxItems": 5,
+              "minItems": 5,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "rng-stream"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_source_ordinal": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/SourceOrdinal"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "eventOrder": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 6,
+              "minItems": 6,
+              "type": "array"
+            },
+            "sourceOrdinal": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "source-ordinal"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_town_job": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/TownJob"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "jobByCharacter": {
+              "items": false,
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "town-job"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_wallet": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/Wallet"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "walletCurrency": {
+              "items": false,
+              "maxItems": 3,
+              "minItems": 3,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                },
+                {
+                  "$ref": "#/$defs/MachineId"
+                }
+              ],
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "wallet"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "Row_world_fact": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "$ref": "#/$defs/WorldFact"
+        },
+        "indexes": {
+          "additionalProperties": false,
+          "properties": {
+            "oneBarrier": {
+              "items": {
+                "anyOf": [
+                  {
+                    "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+                    "type": "string"
+                  },
+                  {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                ]
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [],
+          "type": "object"
+        },
+        "recordId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "recordKind": {
+          "const": "world-fact"
+        },
+        "recordSchemaVersion": {
+          "const": "record-v1-rc2"
+        },
+        "saveId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "saveId",
+        "recordKind",
+        "recordId",
+        "recordSchemaVersion",
+        "data",
+        "indexes"
+      ],
+      "type": "object"
+    },
+    "SafeInt": {
+      "maximum": 9007199254740991,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "SourceOrdinal": {
+      "additionalProperties": false,
+      "properties": {
+        "nextOrdinal": {
+          "maximum": 9007199254740991,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "sourceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sourceId",
+        "nextOrdinal"
+      ],
+      "type": "object"
+    },
+    "Store_activeExpedition": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_fixture_expedition"
+        },
+        {
+          "$ref": "#/$defs/Row_fixture_battle"
+        },
+        {
+          "$ref": "#/$defs/Row_fixture_action"
+        },
+        {
+          "$ref": "#/$defs/Row_fixture_downed"
+        },
+        {
+          "$ref": "#/$defs/Row_fixture_settlement"
+        }
+      ]
+    },
+    "Store_characters": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_character"
+        },
+        {
+          "$ref": "#/$defs/Row_growth"
+        },
+        {
+          "$ref": "#/$defs/Row_proficiency"
+        },
+        {
+          "$ref": "#/$defs/Row_learned"
+        },
+        {
+          "$ref": "#/$defs/Row_activity_lock"
+        }
+      ]
+    },
+    "Store_chronicleIndex": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_milestone"
+        }
+      ]
+    },
+    "Store_commands": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_command"
+        },
+        {
+          "$ref": "#/$defs/Row_control_audit"
+        }
+      ]
+    },
+    "Store_expeditionLogs": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_log"
+        }
+      ]
+    },
+    "Store_items": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_item"
+        },
+        {
+          "$ref": "#/$defs/Row_container"
+        }
+      ]
+    },
+    "Store_manifest": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_manifest"
+        }
+      ]
+    },
+    "Store_pendingEvents": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_event"
+        },
+        {
+          "$ref": "#/$defs/Row_source_ordinal"
+        }
+      ]
+    },
+    "Store_quests": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_quest"
+        },
+        {
+          "$ref": "#/$defs/Row_quest_evidence"
+        }
+      ]
+    },
+    "Store_receipts": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_receipt"
+        },
+        {
+          "$ref": "#/$defs/Row_event_ledger"
+        }
+      ]
+    },
+    "Store_rngStreams": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_rng_stream"
+        }
+      ]
+    },
+    "Store_townJobs": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_town_job"
+        }
+      ]
+    },
+    "Store_wallets": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_wallet"
+        }
+      ]
+    },
+    "Store_worldState": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Row_world_fact"
+        },
+        {
+          "$ref": "#/$defs/Row_causal_barrier"
+        }
+      ]
+    },
+    "TownJob": {
+      "additionalProperties": false,
+      "properties": {
+        "characterId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "finishAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "jobId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "outcomeReceiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "reservedCostReceiptIds": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "ruleVersion": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "serviceId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "startedAtSimMs": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "ACTIVE",
+            "COMPLETED",
+            "CANCELLED"
+          ]
+        }
+      },
+      "required": [
+        "jobId",
+        "serviceId",
+        "startedAtSimMs",
+        "finishAtSimMs",
+        "reservedCostReceiptIds",
+        "state",
+        "ruleVersion"
+      ],
+      "type": "object"
+    },
+    "Wallet": {
+      "additionalProperties": false,
+      "properties": {
+        "balanceMinorUnits": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "currencyId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "revision": {
+          "maximum": 9007199254740991,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "walletId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "walletId",
+        "currencyId",
+        "balanceMinorUnits",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "WorldFact": {
+      "additionalProperties": false,
+      "properties": {
+        "factType": {
+          "enum": [
+            "DISCOVERED",
+            "CLUE_CONFIRMED",
+            "SURVEYED",
+            "COMPLETED"
+          ]
+        },
+        "receiptId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "sourceEventId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "targetId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        },
+        "worldFactId": {
+          "pattern": "^[a-z0-9][a-z0-9._:-]{0,127}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "worldFactId",
+        "sourceEventId",
+        "receiptId",
+        "factType",
+        "targetId"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "urn:isekai:e01:kernel-schema:rc2",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Store_manifest"
+    },
+    {
+      "$ref": "#/$defs/Store_characters"
+    },
+    {
+      "$ref": "#/$defs/Store_worldState"
+    },
+    {
+      "$ref": "#/$defs/Store_activeExpedition"
+    },
+    {
+      "$ref": "#/$defs/Store_pendingEvents"
+    },
+    {
+      "$ref": "#/$defs/Store_rngStreams"
+    },
+    {
+      "$ref": "#/$defs/Store_items"
+    },
+    {
+      "$ref": "#/$defs/Store_wallets"
+    },
+    {
+      "$ref": "#/$defs/Store_townJobs"
+    },
+    {
+      "$ref": "#/$defs/Store_quests"
+    },
+    {
+      "$ref": "#/$defs/Store_receipts"
+    },
+    {
+      "$ref": "#/$defs/Store_chronicleIndex"
+    },
+    {
+      "$ref": "#/$defs/Store_expeditionLogs"
+    },
+    {
+      "$ref": "#/$defs/Store_commands"
+    },
+    {
+      "$ref": "#/$defs/Row_control_audit"
+    },
+    {
+      "$ref": "#/$defs/Row_fixture_battle"
+    },
+    {
+      "$ref": "#/$defs/Row_fixture_action"
+    },
+    {
+      "$ref": "#/$defs/Row_fixture_downed"
+    },
+    {
+      "$ref": "#/$defs/Row_fixture_settlement"
+    }
+  ],
+  "title": "E01 isolated kernel contract RC2 (REFERENCE_ONLY)"
+}

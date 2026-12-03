@@ -1,0 +1,232 @@
+import {entityId, type Canonical, type EventDraft, type EventEffects, type LogicalOrderKey, type Reducers, type Registry} from '../kernel';
+import {advance,depart,finishBattle,forceDowned,makePlan,requestReturn,type CargoPolicy,type Depth,type ExpeditionContext,type ExpeditionEffect,type Policy,type Purpose,type RoutePreference,type Transition} from '../expedition';
+import {createCharacter,maxHP,maxMP,startBattle,stepBattle,requestBattleWithdrawal,skills,type TacticRule, RULES_VERSION} from '../rules';
+import {HERO,ITEMS,MONSTERS} from './content';
+import {acceptQuest, addItem, available, buy, changeStat, count, equipOwned, finishJob, goodsIn, moveUnits, record, recruit, requireRule, sell, startJob, transfer, turnInQuest, validateGame, type Game, type GameReport, type Job} from './town';
+import type {UiLogEntry} from '../ui/model';
+const ARGS='prototype-args-v1', EVENT='prototype-event-v1';
+export const VERSION_RULE=RULES_VERSION;
+const commandKey={
+ 'recruit':{offer:'s'},'buy':{item:'s',quantity:'n',version:'n',expires:'n',unit:'n'},'sell':{itemId:'s',quantity:'n',version:'n'},
+ 'equip':{character:'s',itemId:'s'},'stat':{character:'s',attribute:'s'},'job':{character:'s',kind:'s',ability:'s'},
+ 'accept-quest':{quest:'s'},'turn-in':{quest:'s'},'swap':{from:'n',to:'n'},'add-member':{character:'s'},'remove-member':{character:'s'},
+ 'set-tactic':{character:'s',skill:'s',priority:'s'},
+ 'depart':{depth:'s',route:'s',purpose:'s',policy:'s',cargo:'s',rations:'n',bandages:'n',potions:'n',tools:'n',shortcut:'b'},
+ 'safe-return':{expedition:'s'},
+} as const;
+function obj(v:Canonical):Record<string,Canonical>|null{return v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,Canonical>:null;}
+const shapes=(v:Canonical,shape:Record<string,string>)=>{const o=obj(v);return Boolean(o&&Object.keys(o).length===Object.keys(shape).length&&Object.keys(shape).every(k=>Object.hasOwn(o,k)&&(shape[k]==='s'?typeof o[k]==='string':shape[k]==='n'?Number.isSafeInteger(o[k]):typeof o[k]==='boolean')));};
+export const registry:Registry={
+ rulesetVersion:VERSION_RULE,maxEventsPerTimestamp:8192,maxImmediateChainDepth:4096,
+ commands:Object.fromEntries(Object.entries(commandKey).map(([type,shape])=>[type,{argsSchemaVersion:ARGS,acceptsArgs:(a:Canonical)=>shapes(a,shape)}])),
+ events:{
+ 'expedition-due':{phase:10,payloadSchemaVersion:EVENT,acceptsPayload:a=>shapes(a,{id:'s',revision:'n'})},
+ 'battle-due':{phase:10,payloadSchemaVersion:EVENT,acceptsPayload:a=>shapes(a,{id:'s',revision:'n'})},
+ 'town-job-due':{phase:20,payloadSchemaVersion:EVENT,acceptsPayload:a=>shapes(a,{id:'s'})},
+ },
+};
+export {ARGS};
+function draft(type:string,dueSimMs:number,id:string,payload:Canonical,origin:string,phase:10|20=10):EventDraft{
+ return {dueSimMs,phase,sourceId:id,eventType:type,payload,payloadSchemaVersion:EVENT,causationId:origin,correlationId:id,idempotencyKey:entityId('prototype','event-effect',[type,dueSimMs,id,origin]),rulesetVersion:VERSION_RULE,rngStreamId:null};
+}
+function planEvents(g:Game,source:string){const x=g.active,b=g.battle;
+ if(b&&b.dueAt!==null)return [draft('battle-due',b.dueAt,b.id,{id:b.id,revision:b.nextOrdinal},source)];
+ if(x&&x.nextDueMs!==null)return [draft('expedition-due',x.nextDueMs,x.plan.expeditionId,{id:x.plan.expeditionId,revision:x.latestDueOrdinal},source)];
+ return [];
+}
+function context(g:Game):ExpeditionContext{
+ const x=g.active, p=x?.plan.partyCharacterIds.map(id=>g.characters[id]!)??[];
+ const id=x?.plan.expeditionId;
+ return {facts:Object.fromEntries(Object.keys(g.facts).map(k=>[k,true])),rations:count(g,'EXPEDITION_SUPPLY','ration',id),potions:count(g,'EXPEDITION_SUPPLY','potion',id), bandages:count(g,'EXPEDITION_SUPPLY','bandage',id), toolkits:count(g,'EXPEDITION_SUPPLY','toolkit',id),
+ hpPercent:p.length?Math.min(...p.map(c=>Math.floor(c.currentHP*100/maxHP(c)))):100,
+ mpPercent:p.length?Math.min(...p.map(c=>Math.floor(c.currentMP*100/Math.max(1,maxMP(c))))):100,
+ engineerAvailable:p.some(c=>c.attributes.DEX>=12||(c.proficiency['magic:earth']?.level??0)>0),
+ cargoFull:weight(g,id)>=capacity(g),protectedRouteAvailable:true};
+}
+export const capacity=(g:Game)=>12000+4000*(g.active?.plan.partyCharacterIds.length??1);
+export function weight(g:Game,id?:string){return [...goodsIn(g,'EXPEDITION_CARGO',undefined,id),...goodsIn(g,'EXPEDITION_SUPPLY',undefined,id)].reduce((n,i)=>n+(ITEMS[i.definition]?.grams??0)*i.quantity,0);}
+export function showTime(ms:number){const x=Math.floor(ms/1000);return `${Math.floor(x/3600)}:${String(Math.floor(x/60)%60).padStart(2,'0')}:${String(x%60).padStart(2,'0')}`;}
+function log(g:Game,id:string,t:number,text:string,kind:UiLogEntry['kind'],detail?:readonly string[],tactics?:readonly string[]){
+ g.logs.push({id,time:showTime(t),text,kind,...(detail?{detail}:{}),...(tactics?{tactics}:{})});
+}
+function tactics(g:Game,id:string):TacticRule[]{
+ const c=g.characters[id]!;
+ const order=g.tactic[id]??['spring','shield-guard','ember','sword-arc','stone-sweep'];
+ return order.filter(k=>Object.hasOwn(skills,k)&&(c.learned.includes(k)||k==='shield-guard')).map(skillId=>({skillId,conditions:skillId==='spring'?[{kind:'ALLY_HP_BELOW',value:55}]:skillId==='shield-guard'?[{kind:'ALLY_HP_BELOW',value:38}]:[{kind:'MP_AT_LEAST',value:skills[skillId]!.mp}],target:skillId==='spring'?'LOWEST_HP':'CLOSEST'}));
+}
+function applyDrop(g:Game,e:Extract<ExpeditionEffect,{type:'DROP'}>,k:LogicalOrderKey){
+ const x=g.active!, holder=x.plan.expeditionId, def=ITEMS[e.itemId]!;
+ record(g,'drop-roll',e.id,e.itemId,k,e.occurrenceId+':'+e.itemId);
+ const loot=addItem(g,e.itemId,e.quantity,'SCENE_LOOT',e.occurrenceId,e.id);
+ const reserve=1000;
+ let available=Math.max(0,capacity(g)-weight(g,holder)-reserve);
+ const tier=(id:string)=>{const d=ITEMS[id]!;return x.plan.cargoPolicy==='PRIORITIZE_MISSION'&&d.kind==='quest'?10000:Math.floor(d.price*1000/d.grams);};
+ if(available<def.grams*e.quantity&&(x.plan.cargoPolicy==='PRIORITIZE_VALUABLE'||x.plan.cargoPolicy==='PRIORITIZE_MISSION')){
+  for(const candidate of goodsIn(g,'EXPEDITION_CARGO',undefined,holder).sort((a,b)=>tier(a.definition)-tier(b.definition)||(a.id<b.id?-1:1))){
+   if(available>=def.grams*e.quantity)break;
+   if(ITEMS[candidate.definition]?.kind==='quest'||tier(candidate.definition)>=tier(e.itemId))continue;
+   const grams=ITEMS[candidate.definition]!.grams;
+   const drop=Math.min(candidate.quantity,Math.ceil((def.grams*e.quantity-available)/grams));
+   transfer(g,candidate,drop,'LOST','field',e.id,k);
+   available+=drop*grams;
+   log(g,`${e.id}:left:${candidate.id}`,e.at,`依貨物方針放下 ${ITEMS[candidate.definition]!.name} ×${drop}。`,'loot');
+  }
+ }
+ const qty=Math.min(Math.floor(available/def.grams),e.quantity);
+ if(qty>0)transfer(g,loot,qty,'EXPEDITION_CARGO',holder,e.id,k);
+ g.active={...x,cargoItemIds:goodsIn(g,'EXPEDITION_CARGO',undefined,holder).map(i=>i.id)};
+ log(g,e.id,e.at,qty?`拾取 ${def.name} ×${qty}（在途，尚未入庫）`:`找到 ${def.name}，但負重不足，留在現場。`,'loot');
+}
+function applyTransition(g:Game,t:Transition,k:LogicalOrderKey,source:string){
+ g.active=t.state;let part=k.effectOrdinal;
+ for(const e of t.effects){
+  const order={...k,effectOrdinal:++part};
+  switch(e.type){
+  case 'LOG':
+   log(g,e.id,e.at,e.text,e.kind==='safety'?'return':e.kind==='battle'?'battle':e.kind==='fact'?'world':'explore');break;
+  case 'WORLD_FACT':
+   if(!g.facts[e.key]){const f={id:e.id,key:e.key,at:order};g.facts[e.key]=f;record(g,'world-fact',source,e.key,order,e.key);}break;
+  case 'DROP':applyDrop(g,e,order);break;
+  case 'USE_SUPPLY':
+   moveUnits(g,'EXPEDITION_SUPPLY',e.itemId,e.quantity,'CONSUMED','field',e.id,order,t.state.plan.expeditionId);break;
+  case 'DOWNS':
+   for(const id of e.characterIds)record(g,'downed',e.id,id,order,`${e.id}:${id}`);
+   if(e.first)record(g,'retreat-lock',e.id,t.state.plan.expeditionId,order,t.state.plan.expeditionId);
+   break;
+  case 'RECOVERY':
+   if(e.mode==='POTION'){
+    const target=e.characterIds.map(id=>g.characters[id]).filter((c):c is NonNullable<typeof c>=>!!c&&c.lifeState==='ALIVE'&&c.currentHP>0).sort((a,b)=>a.currentHP*maxHP(b)-b.currentHP*maxHP(a)||(a.id<b.id?-1:1))[0];
+    if(target)target.currentHP=Math.min(maxHP(target),target.currentHP+30);
+    break;
+   }
+   for(const id of e.characterIds){
+    const c=g.characters[id];if(!c||c.lifeState!=='ALIVE')continue;
+    if(e.mode==='FIELD_MP'){c.currentMP=Math.min(maxMP(c),c.currentMP+1);continue;}
+    if(e.mode==='REST'){c.currentHP=Math.min(maxHP(c),c.currentHP+6);c.currentMP=Math.min(maxMP(c),c.currentMP+5);}
+    else if(e.mode==='PROTECTED'){if(c.protagonist)c.currentHP=Math.max(c.currentHP,1);}
+    else c.currentHP=Math.max(c.currentHP,1);
+   }break;
+  case 'START_BATTLE':{
+   const encounter=e.encounter,m=MONSTERS[encounter.monster];
+   const party=t.state.plan.formationSnapshot.map(s=>({character:g.characters[s.characterId]!,row:s.row,column:s.column,tactics:tactics(g,s.characterId)}));
+   const enemy=Array.from({length:encounter.count},(_,i)=>({character:createCharacter({id:entityId(g.saveId,'enemy',[encounter.id,i]),name:m.name+(encounter.count>1?` ${i+1}`:''),seed:g.seed,baseHP:m.hp,baseMP:m.mp}),row:Math.floor(i/3),column:i%3,naturalAttack:{domain:'weapon:unarmed' as const,range:encounter.monster==='bat'?'RANGED' as const:encounter.monster==='rat'?'MELEE_ADJACENT' as const:'MELEE_REACH' as const,dmg:{rat:6,bat:8,beetle:9,queen:18}[encounter.monster],durationMs:1500}}));
+   g.battle=startBattle(party,enemy,g.seed,e.at+500,{id:encounter.id,rescueKits:count(g,'EXPEDITION_SUPPLY','bandage',t.state.plan.expeditionId),expPool:m.exp*encounter.count});
+   break;}
+  case 'SETTLE':{
+   const s=e.settlement, returned:string[]=[],lost:string[]=[];
+   for(const i of [...goodsIn(g,'EXPEDITION_CARGO',undefined,s.expeditionId),...goodsIn(g,'EXPEDITION_SUPPLY',undefined,s.expeditionId)]){
+    const display=`${ITEMS[i.definition]!.name} ×${i.quantity}`;
+    if(s.cargoDisposition==='RETURN'){transfer(g,i,i.quantity,'TOWN_STORAGE','town',s.settlementId,order);returned.push(display);}
+    else {transfer(g,i,i.quantity,'LOST','field',s.settlementId,order);lost.push(display);}
+   }
+   if(s.termination==='PROTAGONIST_PROTECTED_RECOVERY'){
+    for(const partyId of s.partyCharacterIds){
+     const c=g.characters[partyId]!;
+     if(!c.protagonist&&c.currentHP===0)c.lifeState='MISSING';
+     if(c.protagonist)c.currentHP=Math.max(1,c.currentHP);
+    }
+   }
+   record(g,'settlement',source,s.expeditionId,order,s.expeditionId);
+   const report:GameReport={...s,returned,lost,logs:[...g.logs]};
+   g.settlement=report;g.archive=[report,...g.archive].slice(0,20);g.active=null;g.battle=null;g.logs=[];
+   break;}
+  }
+ }
+}
+function onBattle(g:Game,order:LogicalOrderKey,source:string){
+ const old=g.battle!, x=g.active!, next=stepBattle(old);
+ for(const p of next.party)g.characters[p.character.id]=p.character;
+ g.battle=next;
+ let n=0;
+ for(const line of next.logs.slice(old.logs.length)){
+  const k={...order,effectOrdinal:++n};
+  if(line.kind==='STARTED'&&line.mpCost!==undefined)record(g,'action-cost',source,line.runner,k,line.id);
+  if(line.deltaQ&&line.domain)record(g,'proficiency',source,line.runner,k,line.id);
+  if(line.exp)record(g,'experience',source,line.runner,k,line.id);
+  if(line.kind!=='WAIT')log(g,line.id,line.at,line.detail,'battle',[...(line.damage!==undefined?[`傷害 ${line.damage}；目標剩餘生命 ${line.targetHP??'未知'}`]:[]),...(line.mpCost!==undefined?[`消耗 MP ${line.mpCost}；剩餘 ${line.actorMP??'未知'}`]:[])],line.tacticTrace??(line.kind==='STARTED'&&line.skillId?[`${line.runner} 選擇 ${skills[line.skillId]?.name??line.skillId}`]:[]));
+ }
+ const used=old.rescueKits-next.rescueKits;
+ if(used>0)moveUnits(g,'EXPEDITION_SUPPLY','bandage',used,'CONSUMED','rescue',source,order,x.plan.expeditionId);
+ const down=next.downed.slice(old.downed.length).map(v=>v.characterId);
+ if(down.length)applyTransition(g,forceDowned(x,order.simMs,down,context(g)),{...order,effectOrdinal:n},source);
+ if(next.status!=='ACTIVE'&&g.active){
+  if(next.status==='WON'&&x.activeEncounter&&!x.activeEncounter.isBoss){const ev={id:source,key:'ordinary-victory',at:{...order,effectOrdinal:n+1}};g.evidence.push(ev);record(g,'encounter-victory',source,x.activeEncounter.id,ev.at);}
+  g.battle=null;applyTransition(g,finishBattle(g.active,order.simMs,next.status,context(g)),{...order,effectOrdinal:n+2},source);
+ }
+}
+const asStr=(v:Canonical|undefined)=>typeof v==='string'?v:'';
+const asNum=(v:Canonical|undefined)=>typeof v==='number'?v:-1;
+function guardedValue<T extends string>(v:string,set:readonly T[]):T{requireRule(set.includes(v as T),'選項無效');return v as T;}
+export const reducers:Reducers<Game>={
+ event(g,e,k):EventEffects<Game>{
+  const p=obj(e.payload)!, id=asStr(p.id);
+  if(e.eventType==='town-job-due')return finishJob(g,id,e.eventId,k)?{domain:g,status:'APPLIED'}:{domain:g,status:'CANCELLED',reasonCode:'JOB_NOT_CURRENT'};
+  if(e.eventType==='battle-due'){
+   if(!g.battle||g.battle.id!==id||g.battle.dueAt!==e.dueSimMs||g.battle.nextOrdinal!==p.revision)return {domain:g,status:'CANCELLED',reasonCode:'BATTLE_NOT_CURRENT'};
+   onBattle(g,k,e.eventId);
+  }else{
+   if(!g.active||g.active.plan.expeditionId!==id||g.active.nextDueMs!==e.dueSimMs||g.active.latestDueOrdinal!==p.revision)return {domain:g,status:'CANCELLED',reasonCode:'EXPEDITION_NOT_CURRENT'};
+   applyTransition(g,advance(g.active,e.dueSimMs,context(g)),k,e.eventId);
+  }
+  validateGame(g);return {domain:g,status:'APPLIED',events:planEvents(g,e.eventId)};
+ },
+ command(original,c,k){
+  const g=structuredClone(original),a=obj(c.args)!, source=c.commandId;
+  const id=asStr(a.character);let events:EventDraft[]=[];let message='已保存';
+  try{
+   switch(c.intentType){
+   case 'recruit':recruit(g,asStr(a.offer),g.seed,source,k);message='已完成永久招募';break;
+   case 'buy':buy(g,asStr(a.item),asNum(a.quantity),asNum(a.version),asNum(a.expires),asNum(a.unit),source,k);message='已付款，物品已進入城庫';break;
+   case 'sell':sell(g,asStr(a.itemId),asNum(a.quantity),asNum(a.version),source,k);message='已出售城庫物品';break;
+   case 'equip':equipOwned(g,id,asStr(a.itemId),source,k);message='裝備已更換';break;
+   case 'stat':changeStat(g,id,asStr(a.attribute));message='屬性已提升';break;
+   case 'job':{
+    const kind=guardedValue(asStr(a.kind),['HP','MP','INJURY','LEARN'] as const) satisfies Job['kind'];
+    const j=startJob(g,id,kind,asStr(a.ability)||null,source,k);
+    events=[draft('town-job-due',j.finish,j.id,{id:j.id},source,20)];message='已開始，完成前該角色不能出征';break;}
+   case 'accept-quest':acceptQuest(g,asStr(a.quest),source,k);message='委託已接取';break;
+   case 'turn-in':turnInQuest(g,asStr(a.quest),source,k);message='已完成交付並領取報酬';break;
+   case 'swap':{
+    requireRule(!g.active,'出征中隊形已鎖定');const i=asNum(a.from),j=asNum(a.to);
+    requireRule(i>=0&&i<9&&j>=0&&j<9&&i!==j,'請選擇兩個不同的位置');
+    [g.formation[i],g.formation[j]]=[g.formation[j]!,g.formation[i]!];break;}
+   case 'add-member':{
+    requireRule(!g.active,'出征中隊形已鎖定');available(g,id);
+    requireRule(!g.formation.includes(id)&&g.formation.filter(Boolean).length<5,'已排入或隊伍已滿');
+    g.formation[g.formation.indexOf(null)]=id;break;}
+   case 'remove-member':{
+    requireRule(!g.active&&id!==HERO&&g.formation.includes(id),'主角不得移出或隊伍已在遠征');
+    g.formation[g.formation.indexOf(id)]=null;break;}
+   case 'set-tactic':{
+    const p=available(g,id), s=asStr(a.skill);
+    requireRule(p.learned.includes(s)||s==='shield-guard','尚未習得此項技藝');
+    const before=g.tactic[id]??[];g.tactic[id]=asStr(a.priority)==='remove'?before.filter(v=>v!==s):[s,...before.filter(v=>v!==s)];break;}
+   case 'depart':{
+    requireRule(!g.active,'同一時間只能有一趟遠征');const expeditionId=entityId(g.saveId,'expedition',[source]);
+    const p=g.formation.flatMap((id,i)=>id?[{characterId:id,row:Math.floor(i/3),column:i%3}]:[]);
+    for(const s of p){const character=available(g,s.characterId);requireRule(character.currentHP>0,'出征成員需要先治療');}
+    const depth=Number(asStr(a.depth));requireRule([1,2,3,4].includes(depth),'目的深度無效');
+    const chosen=[['ration',asNum(a.rations)],['bandage',asNum(a.bandages)],['potion',asNum(a.potions)],['toolkit',asNum(a.tools)]] as const;
+    for(const [_,n] of chosen)requireRule(Number.isSafeInteger(n)&&n>=0&&n<=24,'補給數量無效');
+    requireRule(chosen.reduce((n,[id,qty])=>n+ITEMS[id]!.grams*qty,0)<=12000+4000*p.length-1000,'補給超過負重與救援預留');
+    const supplies=chosen.flatMap(([d,n])=>moveUnits(g,'TOWN_STORAGE',d,n,'EXPEDITION_SUPPLY',expeditionId,source,k));
+    const plan=makePlan({saveId:g.saveId,expeditionId,departureSimMs:k.simMs,worldSeed:g.seed,protagonistId:HERO,partyCharacterIds:p.map(s=>s.characterId),targetDepth:depth as Depth,
+      routePreference:guardedValue(asStr(a.route),['LEFT','MIDDLE','RIGHT']) as RoutePreference,explorationPurpose:guardedValue(asStr(a.purpose),['RESOURCE','EXPLORE','CHALLENGE']) as Purpose,
+      explorationPolicy:guardedValue(asStr(a.policy),['BREAKTHROUGH','STANDARD','THOROUGH']) as Policy,cargoPolicy:guardedValue(asStr(a.cargo),['KEEP_ALL_IF_FITS','PRIORITIZE_VALUABLE','PRIORITIZE_MISSION','RETURN_WHEN_FULL']) as CargoPolicy,
+      useShortcut:a.shortcut===true,supplyManifestIds:supplies.map(i=>i.id),formationSnapshot:p,loadoutSnapshot:Object.fromEntries(p.map(s=>[s.characterId,Object.values(g.characters[s.characterId]!.equipped)])),tacticSnapshot:g.tactic},context(g).facts);
+    g.active=depart(plan);g.settlement=null;g.logs=[];log(g,source,k.simMs,'隊伍已離開苔橋鎮，沿山徑前往礦坑。','explore');
+    record(g,'depart',source,expeditionId,k);events=planEvents(g,source);message='遠征已出發';break;}
+   case 'safe-return':{
+    const x=g.active;requireRule(x&&x.plan.expeditionId===asStr(a.expedition),'這趟遠征已經結束');
+    const before=x.latestDueOrdinal;
+    applyTransition(g,requestReturn(x,k.simMs,c.intentId,context(g)),k,source);
+    if(g.battle&&g.battle.status==='ACTIVE')g.battle=k.simMs<g.battle.startedAt?{...g.battle,withdrawRequestedAt:k.simMs}:requestBattleWithdrawal(g.battle,k.simMs);
+    if(!g.battle&&g.active&&g.active.latestDueOrdinal!==before)events=planEvents(g,source);
+    message=g.active?.retreatLocked?'已在強制返城；不會重新深入':'已接受安全返程，待下一個可轉向位置';break;}
+   default:throw Error('此操作未開放');
+   }
+   validateGame(g);
+   return {domain:g,status:'COMMITTED',result:message,events};
+  }catch(e){return {domain:original,status:'REJECTED_WITH_REASON',result:e instanceof Error?e.message:'指令不合法'};}
+ },
+};

@@ -1,0 +1,17 @@
+Beyondrealm Chronicles（異界遠征錄）｜v0.1.0-prototype
+
+Windows 10／11 x64
+1. 先對 ZIP 按「全部解壓縮」，不要直接從 ZIP 或解壓縮軟體內開啟檔案。
+2. 開啟 Beyondrealm_Chronicles 資料夾，雙擊 Start-Beyondrealm.bat。
+3. 會啟動只接受本機連線的遊戲及瀏覽器。若未自動開啟，自己開啟 http://127.0.0.1:43861/。
+4. 遊玩完可關閉遊戲分頁及啟動器視窗。下次開啟會補算合法經過的時間。
+5. 不必登入、安裝 Node、Python 或下載任何依賴。Windows SmartScreen 可能提示未簽章；請先核對交付的 SHA-256，再決定是否執行。不要變更全系統防護設定。
+Linux x64：執行 ./Beyondrealm-linux-x64 後開相同 localhost 網址。不另外支援需要雙擊啟動的桌面環境差異。
+
+手機／PWA：
+請用 Pages 驗收網址（HTTPS）首次連線完整載入，等「已備妥離線資產」再在瀏覽器選單選「安裝」或「加入主畫面」。
+安裝後可斷開網際網路遊玩。手機瀏覽器需支援 Service Worker、IndexedDB、Web Locks；未支援時不會安全寫入。
+沒有 APK；Windows ZIP 不是 Android 安裝包。首次安裝需要連線。
+Pages、127.0.0.1、不同瀏覽器或無痕模式的存檔是分開的。請透過設定匯出／匯入備份移轉，不能同步合併。
+本原型與 RC2 工程測試及未來正式版分開。備份存在使用者自己的本機。
+本遊戲正規時間為 1:1。首次遠征節點探索與往返通常需要數十分鐘，可關閉並於稍後重新打開，結束後不會自動出征。
