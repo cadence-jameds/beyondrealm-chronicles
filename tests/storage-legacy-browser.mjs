@@ -1,5 +1,5 @@
 /**
- * Actual v0.1 production Worker and browser IDB compatibility exercise.
+ * Actual delivered v0.1 or v0.2 production Worker and browser IDB compatibility exercise.
  * BRC_OLD_DIST: extracted delivered v0.1 ZIP's game directory.
  * BRC_NEXT_DIST: optional v0.2 production dist.
  * BRC_LEGACY_FIXTURES: output directory; all writes here are QA-only.
@@ -13,7 +13,10 @@ import {chromium} from '@playwright/test';
 const OUT=path.resolve(process.env.BRC_LEGACY_FIXTURES??'/tmp/br-legacy-evidence');
 const OLD=path.resolve(process.env.BRC_OLD_DIST??'/tmp/br-delivered-v01/Beyondrealm_Chronicles/game');
 const NEXT=process.env.BRC_NEXT_DIST?path.resolve(process.env.BRC_NEXT_DIST):null;
-const VERSION='116270f007fb0733ec89f2917c6701e31e46e5ec';
+const baselines={
+ '0.1.0-prototype':{commit:'116270f007fb0733ec89f2917c6701e31e46e5ec',worker:'7dacb5c3a49423105e4347dc4beec9cb538b8dd8369cdfed982585e9dfe3a838',schema:'record-v1-prototype',label:'v0.1'},
+ '0.2.0-prototype':{commit:'3cb7fd045708d3c8ae2540cebf3f52cee2404c91',worker:'25df03e9620f1fd6994061615d87b9cd408d8193f88f7ad4324df7044c8ffbe6',schema:'record-v2-prototype',label:'v0.2'},
+};
 const WALL=1767340800000, FINAL_AT=WALL+8*3600000;
 const PROFILE='isekai-beyondrealm-prototype-v1', SLOT='slot-01';
 const sha=(bytes)=>createHash('sha256').update(bytes).digest('hex');
@@ -25,9 +28,10 @@ const builds=await Promise.all([OLD,NEXT].filter(Boolean).map(async(root)=>{
   return {root, worker:'assets/'+workers[0], version:JSON.parse(await readFile(path.join(root,'version.json'),'utf8')),digest:sha(await readFile(path.join(root,'assets',workers[0])))};
 }));
 const [old,next]=builds;
-assert.equal(old.version.commit,VERSION,'Only exact publicly delivered v0.1 source is the compatibility baseline');
-assert.equal(old.version.version,'0.1.0-prototype');
-assert.equal(old.digest,'7dacb5c3a49423105e4347dc4beec9cb538b8dd8369cdfed982585e9dfe3a838','Unrecognized legacy Worker bytes');
+const spec=baselines[old.version.version];
+assert.ok(spec,'Only exact publicly delivered source bundles are permitted compatibility baselines');
+assert.equal(old.version.commit,spec.commit);
+assert.equal(old.digest,spec.worker,'Unrecognized legacy Worker bytes');
 let build=old, serverClock=WALL;
 const http=createServer(async(req,res)=>{
   try {
@@ -125,7 +129,7 @@ try {
  await makeWorker(p,old,WALL);
  await waitGood(cmd(p,'new-game'));
  await waitGood(cmd(p,'recruit',{offer:'recruit.ren'}));
- await waitGood(cmd(p,'depart',{depth:'2',route:'LEFT',purpose:'EXPLORE',policy:'STANDARD',cargo:'KEEP_ALL_IF_FITS',rations:4,bandages:1,potions:0,tools:0,shortcut:false}));
+ await waitGood(cmd(p,'depart',{...(spec.label==='v0.2'?{region:'mine'}:{}),depth:'2',route:'LEFT',purpose:'EXPLORE',policy:'STANDARD',cargo:'KEEP_ALL_IF_FITS',rations:4,bandages:1,potions:0,tools:0,shortcut:false}));
  let traveling=await read(p);
  assert.ok(active(traveling));
  if(!active(traveling).currentEdgeId){
@@ -157,11 +161,11 @@ try {
    return {s,backup};
  })();
  await mkdir(OUT,{recursive:true});
- await writeFile(path.join(OUT,'v0.1-traveling.brc'),travelingBackup);
- await writeFile(path.join(OUT,'v0.1-mid-combat.brc'),combatBackup);
- await writeFile(path.join(OUT,'v0.1-expected-final.brc'),finalBackup);
+ await writeFile(path.join(OUT,spec.label+'-traveling.brc'),travelingBackup);
+ await writeFile(path.join(OUT,spec.label+'-mid-combat.brc'),combatBackup);
+ await writeFile(path.join(OUT,spec.label+'-expected-final.brc'),finalBackup);
  const expected={old:old.version,workerSha256:old.digest,browser:browser.version(),travelingWall,combatWall,finalWall:FINAL_AT,travelingHash:sha(travelingBackup),combatHash:sha(combatBackup),finalHash:sha(finalBackup)};
- await writeFile(path.join(OUT,'v0.1-browser-expected.json'),JSON.stringify(expected,null,2)+'\n');
+ await writeFile(path.join(OUT,spec.label+'-browser-expected.json'),JSON.stringify(expected,null,2)+'\n');
  logs.push({id:'old-production-real-IDB-checkpoints',status:'PASS',commit:old.version.commit,workerSha256:old.digest,travelingWall,combatWall,travelingHash:expected.travelingHash,combatHash:expected.combatHash,expeditionId:active(combat).plan.expeditionId});
 
  if(next){
@@ -188,22 +192,22 @@ try {
    await makeWorker(p,next,combatWall);
    await waitGood(cmd(p,'continue-game',{},'inplace-continue'));
    const opened=await read(p);
-   assert.equal(authority(opened).saveSchemaVersion,'record-v1-prototype','Just opening an old game at the same timestamp should not rewrite it');
+   assert.equal(authority(opened).saveSchemaVersion,spec.schema,'Just opening an old game at the same timestamp should not rewrite it');
    // The first real authority write, not a read-only view, performs migration.
    const upgraded=await finish(p,combatWall+1);
    assert.equal(authority(upgraded).saveSchemaVersion,'record-v2-prototype');
    legacyFields(battle(upgraded),battle(combat),'active-battle');
    legacyFields(upgraded.rngStreams[0].data,combat.rngStreams[0].data,'battle-rng');
-   const previous=await p.evaluate(()=>new Promise((ok,no)=>{
+   const previous=spec.schema==='record-v1-prototype'?await p.evaluate(()=>new Promise((ok,no)=>{
      const r=indexedDB.open('isekai-beyondrealm-protected-backups-v1');r.onerror=()=>no(r.error);
      r.onupgradeneeded=()=>r.transaction.abort();
      r.onsuccess=()=>{const db=r.result,t=db.transaction('backups','readonly'),q=t.objectStore('backups').getAll();
        t.oncomplete=()=>{db.close();ok(q.result.map(bytes=>Array.from(bytes)));};t.onabort=()=>{db.close();no(t.error);};};
-   }));
-   const previousExact=previous.find(bytes=>sha(Buffer.from(bytes))===expected.combatHash);
-   assert.ok(previousExact,'Automatic schema upgrade did not retain exact old production backup');
+   })):[];
+   const previousExact=spec.schema==='record-v1-prototype'?previous.find(bytes=>sha(Buffer.from(bytes))===expected.combatHash):Array.from(combatBackup);
+   assert.ok(previousExact,'Did not retain the old production backup for rollback verification');
    compareWorld(await finish(p,FINAL_AT));
-   logs.push({id:'v0.2-live-v0.1-upgrade-staged-original',status:'PASS',originalHash:expected.combatHash});
+   logs.push({id:`${spec.label}-live-old-continue-preserved`,status:'PASS',originalHash:expected.combatHash});
 
    const fresh=await browser.newContext({serviceWorkers:'block'}), f=await fresh.newPage();
    await makeWorker(f,next,travelingWall);
@@ -213,7 +217,7 @@ try {
    legacyFields(active(loaded),active(traveling),'inflight');
    compareWorld(await finish(f,FINAL_AT));
    await fresh.close();
-   logs.push({id:'v0.2-v0.1-export-import-in-flight',status:'PASS',originalHash:expected.travelingHash});
+   logs.push({id:`${spec.label}-export-import-in-flight`,status:'PASS',originalHash:expected.travelingHash});
 
    const rollback=await browser.newContext({serviceWorkers:'block'}), oldAgain=await rollback.newPage();
    await makeWorker(oldAgain,old,combatWall);
@@ -223,7 +227,7 @@ try {
    legacyFields(battle(await read(oldAgain)),battle(combat),'rollback-battle');
    compareWorld(await finish(oldAgain,FINAL_AT));
    await rollback.close();
-   logs.push({id:'rollback-original-working-in-v0.1',status:'PASS',originalHash:expected.combatHash});
+   logs.push({id:`rollback-original-working-in-${spec.label}`,status:'PASS',originalHash:expected.combatHash});
  }
  await ctx.close();
  console.log(JSON.stringify({browser:browser.version(),old:old.version,next:next?.version??null,tests:logs,clockOnly:true},null,2));

@@ -1,13 +1,16 @@
 import {type Timeline,worldDayIndex} from '../kernel';
+import {proficiencyCostQ} from '../kernel/proficiency';
+import {domains,equipmentSlots,type Domain,type Slot} from '../rules/catalog';
+import type {Character} from '../rules';
 import {graphNode,mapEdges,regionGraph,worldTransitAt} from '../expedition';
 import {attributeKeys,equipment,injuryWarning,maxHP,maxMP,nextLevelExp,skills,talents,trainingLevel,learnReason,equipReason,enemyProfiles,type ExpandedEnemyId} from '../rules';
 import {CONTENT,HERO,ITEMS,MONSTERS,QUESTS,RECRUITS,VERSION} from './content';
 import {capacity,showTime,weight,rescueReserve} from './simulation';
-import {count,evidenceCount,goodsIn,quote,currentTown,homeOf,localJobs,ownStock,townCount,type Game} from './town';
+import {count,evidenceCount,goodsIn,quote,currentTown,homeOf,localJobs,ownStock,townCount,merchandise,sellPrice,type Game,type Item} from './town';
 import {timing,range} from './planning';
 import {localStamp} from '../ui/planning';
 import {findWorldRoute,journeyPosition,known,REGIONAL_INFO,TOWNS,WORLD_EDGES,WORLD_NODES,isTown,isRegion,worldNode,type RegionId} from './world';
-import type {GameView,UiAction,UiCard,UiChoice,UiDestination,UiField,UiGraph,UiPerson,UiService,UiTrip,UiValue} from '../ui/model';
+import type {GameView,UiAction,UiCard,UiChoice,UiDestination,UiField,UiGraph,UiPerson,UiService,UiShopOffer,UiFact,UiTrip,UiValue} from '../ui/model';
 const art=(path:string)=>`./art/${path}`;
 const pic=(name:string)=>art(`portraits/${name.replaceAll('.','-')}.webp`);
 const itemArt=(name:string)=>art(`items/${name}.webp`);
@@ -30,7 +33,51 @@ const statusOf=(g:Game,id:string)=>{
  if(c.recoveryJobId)return '人物正在接受城鎮服務';
  return undefined;
 };
-const regionIds=Object.keys(REGIONAL_INFO).filter(isRegion);
+const attributesZh={STR:'力量',VIT:'體質',DEX:'靈巧',AGI:'敏捷',INT:'智力',WIS:'智慧'} as const;
+const slotText:Record<Slot,string>={HAND_MAIN:'主手',HAND_OFF:'副手',BODY:'身體',ACCESSORY:'飾品'};
+const domainZh:Record<Domain,string>={
+ 'weapon:unarmed':'徒手','weapon:sword_1h':'單手劍','weapon:spear':'長槍','weapon:bow':'弓箭','weapon:sword_2h':'雙手劍','weapon:shield':'盾牌',
+ 'magic:earth':'土系','magic:water':'水系','magic:fire':'火系','magic:wind':'風系','magic:enhance':'強化','magic:barrier':'結界','magic:perception':'感知','magic:enchant':'附魔',
+ 'magic:summon':'召喚','magic:curse':'詛咒','magic:alchemy':'煉金','magic:illusion':'幻術','magic:explore':'探索法術',
+ 'faith:attack':'信仰攻擊','faith:healing':'信仰治療','faith:support':'信仰支援',
+};
+const taught=new Set([...Object.values(TOWNS).flatMap(t=>t.mentor),...RECRUITS.flatMap(r=>r.learned??[])]);
+const trainHint=(id:Domain):string=>{
+ if(id==='weapon:shield')return '裝盾後成功格擋，或完成合法的盾牌技藝。';
+ if(id==='weapon:unarmed')return '不拿武器時完成有效的徒手攻擊。';
+ if(id.startsWith('weapon:'))return '用對應武器完成有效攻擊；只穿戴不會升。';
+ const examples=Object.entries(skills).filter(([k,v])=>v.domain===id&&taught.has(k)).map(([,v])=>v.name);
+ return examples.length?'先學「'+examples.slice(0,2).join('、')+'」，再在戰鬥中有效施放。':'此原型暫無可練習技藝；保留項目，不會自動增加。';
+};
+function proficiencyCards(c:Character):UiCard[]{return domains.map(id=>{
+ const p=c.proficiency[id]??{level:0,progressQ:0};
+ const pct=p.level===20?100:Math.floor(p.progressQ*100/proficiencyCostQ(p.level));
+ return {id,title:domainZh[id],section:id.startsWith('weapon:')?'武器':id.startsWith('magic:')?'魔法':'信仰',subtitle:'Lv.'+p.level,
+   facts:[{label:p.level===20?'熟練進度':'下級進度',value:p.level===20?'已達上限':pct+'%'}],description:trainHint(id)};
+});}
+const tradeSection=(id:string):string=>{const d=ITEMS[id],eq=equipment[id];return d?.kind==='gear'?(eq?.weapon?'武器':eq?.shield?'盾牌':eq?.slots.includes('ACCESSORY')?'飾品':'護衣'):d?.kind==='supply'?'補給':'素材';};
+const eqFacts=(def:NonNullable<typeof equipment[string]>):UiFact[]=>[
+ {label:'部位',value:def.slots.length===2?'雙手':def.slots.map(k=>slotText[k]).join('、')},
+ ...(def.weapon?[{label:'武器基礎傷害',value:def.weapon.dmg}]:[]),
+ ...(def.armor?[{label:'防禦',value:def.armor}]:[]),...(def.mdef?[{label:'魔法防禦',value:def.mdef}]:[]),
+ ...(def.min?[{label:'裝備需求',value:Object.entries(def.min).map(([k,v])=>attributesZh[k as keyof typeof attributesZh]+' '+v).join('、')}]:[]),
+];
+const eqCard=(i:Item):UiCard=>({id:i.id,title:equipment[i.definition]!.name,image:itemArt(ITEMS[i.definition]!.art),facts:eqFacts(equipment[i.definition]!)});
+function comparison(c:Character,id:string):UiFact[]{
+ const def=equipment[id]!;
+ const live=[...new Set(Object.values(c.equipped).filter((v):v is string=>!!v))];
+ const displaced=[...new Set(def.slots.flatMap(k=>c.equipped[k]?[c.equipped[k]!]:[]))];
+ const next=[...live.filter(k=>!displaced.includes(k)),id].map(k=>equipment[k]!);
+ const prior=live.map(k=>equipment[k]!);
+ const sum=(list:typeof prior,key:'armor'|'mdef')=>list.reduce((a,b)=>a+(b[key]??0),0);
+ const attack=(list:typeof prior)=>list.find(v=>v.weapon)?.weapon?.dmg??5;
+ const fmt=(n:number)=>n>0?'+'+n:String(n);
+ return [{label:'換下',value:displaced.length?displaced.map(k=>equipment[k]!.name).join('、'):'無'},
+   {label:'基礎傷害差',value:fmt(attack(next)-attack(prior))},
+   {label:'防禦差',value:fmt(sum(next,'armor')-sum(prior,'armor'))},
+   {label:'魔防差',value:fmt(sum(next,'mdef')-sum(prior,'mdef'))}];
+}
+const regionIds=Object.keys(REGIONAL_INFO).filter(isRegion).sort((a,b)=>a==='meadow'?-1:b==='meadow'?1:0);
 function destinations(g:Game):UiDestination[]{
  const town=currentTown(g);
  return regionIds.map(id=>{
@@ -47,7 +94,7 @@ function destinations(g:Game):UiDestination[]{
    ...(id==='mine'&&g.facts.ElevatorRepaired?[{key:'shortcut',kind:'boolean' as const,label:'使用升降梯（B3 起）',value:false}]:[]),
   ];
   const depart=act('depart','正式出征',{region:id,shortcut:false},{fields,confirm:'確認後隊伍及補給進入在途。隊員倒下會鎖定返城；無法立即回鎮。'});
-  return {id,title:v.name,subtitle:v.level,image:scene(v.art),description:v.hazard,kind:'dungeon',badge:g.facts['world-survey:'+id]?'已勘查':'可前往',facts:[{label:'步行前往',value:showTime(r.totalMs)},{label:'常見物資',value:v.resource},{label:'撤退',value:'遇到隊員倒下即鎖定返城；低於風險門檻也會迴避深入'}],depart};
+  return {id,title:v.name,subtitle:v.level,image:scene(v.art),description:v.hazard,kind:'dungeon',badge:g.facts['world-survey:'+id]?'已勘查':id==='meadow'&&town==='mossbridge'?'建議首趟':'可前往',facts:[{label:'步行前往',value:showTime(r.totalMs)},{label:'常見物資',value:v.resource},{label:'撤退',value:'遇到隊員倒下即鎖定返城；低於風險門檻也會迴避深入'}],depart};
  });
 }
 function worldGraph(g:Game,dests:UiDestination[],sim:number):UiGraph{
@@ -89,23 +136,35 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
  const g=t.domain,x=g.active,j=g.journey,sim=t.simCursorMs,town=currentTown(g),townDef=TOWNS[town],all=Object.values(g.characters);
  const people:UiPerson[]=all.map(c=>{
   const blocked=statusOf(g,c.id),inventory=goodsIn(g,'CHARACTER_EQUIPPED',undefined,c.id);
+  const slots=equipmentSlots.map(id=>{
+    const worn=inventory.find(i=>i.definition===c.equipped[id]);
+    const item=worn?{...eqCard(worn),actions:[act('unequip','卸下裝備',{character:c.id,itemId:worn.id},{disabledReason:blocked,confirm:'卸下後放回本鎮城庫。雙手裝備會同時空出主、副手。'})]}:undefined;
+    return {id,title:slotText[id],item,choices:ownStock(g).filter(i=>equipment[i.definition]?.slots.includes(id)).map(i=>({...eqCard(i),comparison:comparison(c,i.definition),actions:[act('equip','換上這件',{character:c.id,itemId:i.id},{disabledReason:blocked??equipReason(c,i.definition)??undefined,confirm:'替換下來的裝備會回到本鎮城庫。'})]}))};
+  });
   const ops:UiAction[]=[];
   if(!c.protagonist&&c.lifeState==='ALIVE')ops.push(act(g.formation.includes(c.id)?'remove-member':'add-member',g.formation.includes(c.id)?'讓他留守':'加入遠征隊形',{character:c.id},{disabledReason:x||j?'遠征與旅行期間隊形已鎖定':blocked}));
-  if(c.freePoints>0)for(const key of attributeKeys)ops.push(act('stat',`提升 ${key}`,{character:c.id,attribute:key},{disabledReason:blocked}));
+  if(c.freePoints>0)for(const key of attributeKeys)ops.push(act('stat',`提升 ${attributesZh[key]}`,{character:c.id,attribute:key},{disabledReason:blocked}));
   return {id:c.id,title:c.name,image:pic(g.portraits[c.id]??HERO),hp:c.currentHP,maxHp:maxHP(c),mp:c.currentMP,maxMp:maxMP(c),level:c.characterLevel,exp:c.exp,nextExp:nextLevelExp(c.characterLevel),condition:blocked??kindNames[c.injuryGrade],principal:c.protagonist,
    subtitle:c.protagonist?'固定主角 · 異界旅人':TOWNS[homeOf(g,c.id)].name+'的夥伴',
-   stats:[...attributeKeys.map(label=>({label,value:c.attributes[label]})),{label:'可用點數',value:c.freePoints},{label:'修練總等級',value:trainingLevel(c)},{label:'創傷',value:c.traumaLoad}],
+   stats:[...attributeKeys.map(label=>({label:attributesZh[label],value:c.attributes[label]})),{label:'可用點數',value:c.freePoints},{label:'修練總等級',value:trainingLevel(c)},{label:'創傷',value:c.traumaLoad}],
    talents:c.talentIds.map(id=>({id,title:talents[id].name})),
    equipment:inventory.map(i=>({id:i.id,title:equipment[i.definition]?.name??ITEMS[i.definition]!.name,image:itemArt(ITEMS[i.definition]!.art),subtitle:i.definition})),
-   proficiencies:Object.entries(c.proficiency).map(([id,r])=>({id,title:id,subtitle:`Lv.${r.level} · ${r.progressQ} Q`})),memories:[...(g.memories?.[c.id]??[])],actions:ops};
+   equipmentSlots:slots,proficiencies:proficiencyCards(c),memories:[...(g.memories?.[c.id]??[])],actions:ops};
  });
  const placeArt=(old:string)=>scene(town==='mossbridge'?old:townDef.art), traveling=j?'旅行中，抵達後才可使用城鎮服務':undefined;
  const recruit:UiService={title:townDef.services.recruit!,lead:'留意夥伴的戰鬥方式；受聘永久加入，沒有續約期限。',image:placeArt('recruit'),cards:RECRUITS.filter(p=>(p.town??'mossbridge')===town).map(p=>({id:p.id,title:p.name,image:pic(p.id),description:p.line,facts:[{label:'一次招募',value:`${p.cost} 銀幣`},{label:'基礎生命',value:p.hp}],actions:[act('recruit','永久招募',{offer:p.id},{disabledReason:traveling??(g.offers.includes(p.id)?'已受聘':g.gold<p.cost?'銀幣不足':undefined),confirm:`付 ${p.cost} 銀幣，招募 ${p.name} 成為永久夥伴。`})]}))};
- const shop:UiService={title:townDef.services.shop!,lead:'只有本地城庫能交易，未返城的在途物資不會出現在這裡。',image:placeArt('shop'),cards:townDef.merchandise.filter(id=>ITEMS[id]&&(!(ITEMS[id]?.kind==='gear')||equipment[id])).map(id=>{
-  const d=ITEMS[id]!,q=quote(g,id,sim);
-  return {id,title:d.name,image:itemArt(d.art),subtitle:d.kind==='gear'?'裝備':'補給',facts:[{label:'單價',value:`${q.total} 銀幣`},{label:'重量',value:`${d.grams} g`},{label:'庫存',value:q.stock??'常備'}],
-   actions:[act('buy','購買',{town,item:id,quantity:1,version:q.version,expires:q.expiresAt,unit:q.total},{disabledReason:traveling??(q.stock===0?'售完':g.gold<q.total?'銀幣不足':undefined),confirm:`單價 ${q.total} 銀幣，成交後收進本鎮城庫。`,fields:[{key:'quantity',label:'件數',kind:'number',min:1,max:Math.min(20,q.stock??20,Math.floor(g.gold/q.total)),value:1}]})]};
- })};
+ const buyOffers:UiShopOffer[]=merchandise(town).filter(id=>ITEMS[id]&&(!(ITEMS[id]?.kind==='gear')||equipment[id])).map(id=>{
+  const d=ITEMS[id]!,q=quote(g,id,sim),maxQuantity=Math.min(20,q.stock??20,Math.floor(g.gold/q.total));
+  return {id,title:d.name,image:itemArt(d.art),section:tradeSection(id),subtitle:d.kind==='gear'?(equipment[id]!.slots.length===2?'雙手':equipment[id]!.slots.map(k=>slotText[k]).join('、')):'消耗品',
+   unitPrice:q.total,maxQuantity,owned:townCount(g,id),facts:[...(d.kind==='gear'?eqFacts(equipment[id]!):[]),{label:'庫存',value:q.stock??'常備'}],
+   action:act('buy','買入',{town,item:id,quantity:1,version:q.version,expires:q.expiresAt,unit:q.total},{disabledReason:traveling??(q.stock===0?'售完':maxQuantity<=0?'銀幣不足':undefined)})};
+ });
+ const sellOffers:UiShopOffer[]=ownStock(g).filter(i=>sellPrice(i.definition)>0).map(i=>{
+   const d=ITEMS[i.definition]!;
+   return {id:i.id,title:d.name,image:itemArt(d.art),section:tradeSection(i.definition),unitPrice:sellPrice(i.definition),maxQuantity:i.quantity,owned:i.quantity,
+     action:act('sell','賣出',{itemId:i.id,quantity:1,version:i.version},{disabledReason:traveling})};
+ });
+ const shop:UiService={title:townDef.services.shop!,lead:'買進的物品會進本鎮城庫；賣出不會選到已穿戴裝備。',image:placeArt('shop'),cards:[],shop:{silver:g.gold,buy:buyOffers,sell:sellOffers}};
  const jobPricing=localJobs(g);
  const jobDetails=(k:keyof typeof jobsName)=>`${jobPricing.duration[k]/1000} 秒，${jobPricing.costs[k]} 銀幣`;
  const heal:UiService={title:townDef.services.heal!,lead:'恢復生命與療傷不同。照護中的人物暫時留在城鎮。',image:placeArt('clinic'),cards:all.map(c=>({id:c.id,title:c.name,image:pic(g.portraits[c.id]??HERO),description:injuryWarning(c).reason,
@@ -115,7 +174,7 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
   const s=skills[id]!;return {id,title:s.name,image:art('abilities/'+id+'.webp'),subtitle:`${s.mp} MP · ${jobDetails('LEARN')}`,
    actions:all.map(c=>act('job',`由 ${c.name} 研習`,{character:c.id,kind:'LEARN',ability:id},{disabledReason:traveling??statusOf(g,c.id)??learnReason(c,id)??(g.gold<jobPricing.costs.LEARN?'銀幣不足':undefined),confirm:'這是有時長的研習，不會直接增加熟練度。'}))};
  })};
- const bag:UiService={title:'城庫與裝備',lead:`顯示 ${townDef.name} 城庫。旅行只帶隨身裝備，物資與未同行者會留在原處。`,cards:ownStock(g).map(i=>{
+ const bag:UiService={title:'本鎮城庫',image:scene('shop'),lead:`顯示 ${townDef.name} 城庫。旅行只帶隨身裝備，物資與未同行者會留在原處。`,cards:ownStock(g).map(i=>{
   const d=ITEMS[i.definition]!,def=equipment[i.definition];return {id:i.id,title:d.name,image:itemArt(d.art),subtitle:`${i.quantity} 件 · ${d.grams} g / 件`,facts:def?[{label:'部位',value:def.slots.join(' / ')},...(def.weapon?[{label:'武器基礎傷害',value:def.weapon.dmg}]:[])]:undefined,
   actions:[...(def?all.map(c=>{
    const replaced=def.slots.flatMap(slot=>c.equipped[slot]?[equipment[c.equipped[slot]!]!.name]:[]);
@@ -163,12 +222,12 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
  const s=g.settlement,decision=t.pendingTimeDecision;
  const receipt=s&&Object.values(g.receipts).find(r=>r.type==='settlement'&&r.entity===s.expeditionId);
  const arrived=receipt&&!decision?localStamp(t.trustedWallUtcMs+receipt.at.simMs-t.admittedTargetSimMs):undefined;
- const faces={
+ const faces:Partial<Record<import('./world').TownId,Record<string,string>>>={
   mossbridge:{recruit:'npc-captain',shop:'npc-merchant',heal:'npc-healer',learn:'npc-mentor',quests:'npc-clerk'},
   'willow-village':{recruit:'npc-willow-guide',shop:'npc-willow-healer',heal:'npc-willow-healer',learn:'npc-willow-elder',quests:'npc-willow-elder'},
   ferrytown:{recruit:'npc-ferry-warden',shop:'npc-ferry-smith',heal:'npc-ferry-warden',learn:'npc-ferry-mentor',quests:'npc-ferry-warden'},
  } as const;
- const withHost=(service:UiService,key:keyof typeof faces.mossbridge):UiService=>({...service,cards:[...service.cards,{id:'service-host:'+key,title:service.title,image:pic(faces[town][key]),subtitle:TOWNS[town].name+'・在地服務'}]});
+ const withHost=(service:UiService,key:string):UiService=>{const f=faces[town]?.[key];return f?{...service,cards:[...service.cards,{id:'service-host:'+key,title:service.title,image:pic(f),subtitle:TOWNS[town].name+'・在地服務'}]}:service;};
 
  const recovery=decision?{title:'確認離線時間',description:decision.reason==='BACKWARD'?'系統時間往回走了；已保存的成果不會被更動。':'偵測到很長的時間差。待你確認才會計入。',facts:[{label:'待確認時間',value:showTime(decision.proposedElapsedMs)}],
   actions:[...(decision.reason==='SUSPICIOUS_FORWARD'?[act('clock-confirm','承認這段時間',{id:decision.decisionId})]:[]),act('clock-reanchor','略過這段未確認的時間',{id:decision.decisionId},{confirm:'只略過這段未承認時間，既有進度不會倒退。'})]}:
@@ -181,7 +240,7 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
   return [];
  });
  return {...base,titleActions:windowState==='title'?[act('continue-game','繼續手札',{})]:[],worldDay:`世界第 ${worldDayIndex(sim)+1} 日`,currency:`${g.gold} 銀幣`,saveStatus:banner??'已保存本機',offlineStatus:'無帳號；世界與存檔保存在此裝置',
-  town:{name:townDef.name,art:scene(townDef.art),lead:townDef.lead,summary:[{label:'下一步',value:x?'查看目前遠征':j?'查看旅行進展':'規劃遠征，或先招募並補充物資'}],jobs:Object.values(g.jobs).filter(j=>j.state==='STARTED'&&homeOf(g,j.character)===town).map(j=>({id:j.id,title:`${g.characters[j.character]?.name}・${jobsName[j.kind]}`,subtitle:`剩下 ${showTime(Math.max(0,j.finish-sim))}`}))},
+  town:{name:townDef.name,art:scene(townDef.art),lead:townDef.lead,summary:[{label:'下一步',value:x?'查看目前遠征':j?'查看旅行進展':!g.archive.length&&town==='mossbridge'?'第一次可先勘查曬穗原野，路程比礦坑短。':'可先看返城戰報、補給，再規劃下一趟。'}],jobs:Object.values(g.jobs).filter(j=>j.state==='STARTED'&&homeOf(g,j.character)===town).map(j=>({id:j.id,title:`${g.characters[j.character]?.name}・${jobsName[j.kind]}`,subtitle:`剩下 ${showTime(Math.max(0,j.finish-sim))}`}))},
   services:{recruit:withHost(recruit,'recruit'),shop:withHost(shop,'shop'),heal:withHost(heal,'heal'),learn:withHost(learn,'learn'),bag,quests:withHost(quests,'quests'),tactics},people,formation:form,worldMap:worldGraph(g,ds,sim),regionMaps,dungeonMap:regionMaps.mine,prep,trip,
   settlement:s?{id:s.settlementId,title:'返城結算',image:scene('return'),subtitle:reason[s.endReason],description:`${s.outcome==='FULL_SUCCESS'?'完成目標':s.outcome==='PARTIAL_SUCCESS'?'部分達成':'撤退終結'}。已將返城物資收進城庫，不會再發一次。`,facts:[...(arrived?[{label:'實際返城',value:arrived}]:[]),{label:'遠征地點',value:REGIONAL_INFO[s.regionId??'mine'].name},{label:'耗時',value:showTime(s.elapsedMs)},{label:'經過',value:s.traveled.map(id=>graphNode(id).name).join('、')||'區域外'},{label:'帶回',value:s.returned.join('、')||'無'},{label:'遺失',value:s.lost.join('、')||'無'},{label:'傷員',value:s.downedRecords.length}]}:undefined,
   commandResults:t.commands.slice(-15).flatMap(c=>c.status==='DURABLE_PENDING'?[]:[{intentId:c.intentId,status:c.status==='COMMITTED'?'committed' as const:'rejected' as const,message:String(c.resultOrReason??'操作結束')}]),

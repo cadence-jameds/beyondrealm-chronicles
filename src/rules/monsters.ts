@@ -20,6 +20,13 @@ export const monsterSkills = {
   'bronze-bell':spell('銅鐘護殼','magic:barrier','WARD','SELF',26,5,1950,6200,{retarget:'NONE'}),
   'undertow':spell('漫堤回流','magic:water','MAGIC','SPELL_REMOTE',17,6,2600,4700,{element:'water',radius:1,retarget:'NONE'}),
   'rime-breath':spell('霜龍吐息','magic:water','MAGIC','SPELL_REMOTE',25,7,3300,7000,{element:'water',retarget:'RESELECT_AT_RESOLVE'}),
+  // v0.3 prototype enemies reuse G05 action, cost, targeting and damage contracts.
+  'orchard-seedline':spell('接枝籽雨','magic:earth','MAGIC','SPELL_REMOTE',10,5,2250,4900,{element:'earth',radius:2,areaShape:'COLUMN',retarget:'NONE'}),
+  'quarry-strike':spell('石脊壓頂','weapon:unarmed','PHYSICAL','MELEE_REACH',16,4,3000,5200,{radius:1,areaShape:'COLUMN',retarget:'NONE'}),
+  'lunar-echo':spell('月紋反潮','magic:water','MAGIC','SPELL_REMOTE',14,5,1950,4800,{element:'water',radius:1,retarget:'RESELECT_AT_RESOLVE'}),
+  'moon-reflection':spell('月幕護身','magic:barrier','WARD','SELF',24,7,1550,8100,{retarget:'NONE'}),
+  'orrery-orbit':spell('星軌風鏡','magic:wind','MAGIC','SPELL_REMOTE',18,6,2400,4100,{element:'wind',radius:2,areaShape:'COLUMN',retarget:'NONE'}),
+  'orrery-collapse':spell('落星聚焦','magic:earth','MAGIC','SPELL_REMOTE',23,7,2900,5900,{element:'earth',retarget:'RESELECT_AT_RESOLVE'}),
 } as const;
 export type MonsterSkillId=keyof typeof monsterSkills;
 type Behavior=Pick<FormationMember,'naturalAttack'|'naturalArmor'|'naturalTarget'|'tactics'|'enemySkillIds'>;
@@ -57,5 +64,21 @@ export const enemyProfiles = {
   'ice-sprite': profile('water',weapon('碎冰投射',10,1700,'RANGED'),'雪光震盪挑選最虛弱隊員，備妥急救、治療與結界。',{mp:12,mdef:9,tactics:[{skillId:'cold-spark',target:'LOWEST_HP'}]}),
   'shale-goat': profile('earth',weapon('頁岩頂撞',17,1950,'MELEE_REACH'),'受傷才長出護幕，之後繼續衝撞；中排不是安全區。',{mp:6,armor:11,tactics:[{skillId:'root-screen',target:'FIRST',conditions:selfBelow(55)}]}),
   'rime-drake': profile('water',weapon('霜爪拍擊',20,2050,'MELEE_REACH'),'霜龍吐息蓄力較長、只集中打生命比例最低的角色。治療優先護住傷者；普通盾牌不擋法術。',{kind:'boss',mp:28,mdef:11,tactics:[{skillId:'rime-breath',target:'LOWEST_HP'}]}),
+  'orchard-bee': profile('wind',weapon('花間急刺',5,1100,'MELEE_ADJACENT',22_000),'只刺得到附近前排，但出手快；讓能扛傷的隊員站前方。'),
+  'windfall-mimic': profile('earth',weapon('落果顎壓',7,2150,'MELEE_ADJACENT'),'遇攻先撐根鬚護幕，撐完才撲咬。風系剋地屬。',{mp:6,tactics:[{skillId:'root-screen',target:'FIRST'}]}),
+  'hedge-jay': profile('wind',weapon('高籬投果',6,1850,'RANGED',15_000),'跨過前排拋果，優先找站得最深的隊員。',{target:'DEEPEST'}),
+  'graftkeeper': profile('earth',weapon('枝幹打擊',10,2050,'MELEE_REACH'),'籽雨順同一縱列落下；左右分列可減少波及。風屬法術可壓制接枝守衛。',{kind:'boss',mp:15,armor:6,tactics:[{skillId:'orchard-seedline',target:'DEEPEST'}]}),
+  'slate-crab': profile('earth',weapon('石鉗側擊',10,2550,'MELEE_ADJACENT',-20_000),'鉗擊較慢、硬殼耐物理，前排以外可安心輸出。',{armor:18}),
+  'echo-bat': profile('wind',weapon('迴音振翅',8,1600,'RANGED'),'風針優先攻擊剩餘生命比例最低的成員；若魔力耗盡，改從遠處拍翅。',{mp:8,tactics:[{skillId:'dust-lance',target:'LOWEST_HP'}]}),
+  'scree-crawler': profile('earth',weapon('碎石滾撞',11,1750,'MELEE_REACH',10_000),'能衝擊到中排，未配置後排的脆皮會較吃虧。',{armor:6}),
+  'quarry-colossus': profile('earth',weapon('礦肩重撞',15,2400,'MELEE_REACH',-15_000),'蓄力後沿著縱列壓下石脊，可能打到同列中排；厚甲可用風系克制。',{kind:'boss',mp:8,armor:24,tactics:[{skillId:'quarry-strike',target:'LOWEST_HP'}]}),
+  'mirror-frog': profile('water',weapon('倒影舌鞭',12,1700,'MELEE_REACH'),'受傷後使用樹脂薄障替自己或低血同伴擋傷；土屬法術可剋。',{mp:12,mdef:6,tactics:[{skillId:'pollen-ward',target:'LOWEST_HP',conditions:allyBelow(60)}]}),
+  'bog-wisp': profile('water',weapon('沼光濺射',10,1800,'RANGED'),'在後排位置凝聚水霧，隊友貼得太近會同時受傷。',{mp:10,mdef:10,tactics:[{skillId:'mist-bloom',target:'DEEPEST',conditions:enemiesAtLeast(2)}]}),
+  'reed-weaver': profile('wind',weapon('織葦細刺',11,1900,'RANGED'),'同伴生命剩半數時先織絲治療；集中攻擊較能打斷治療節奏。',{mp:12,tactics:[{skillId:'thin-silk',target:'LOWEST_HP',conditions:allyBelow(50)}]}),
+  'moonback': profile('water',weapon('背甲掃葦',16,2100,'MELEE_REACH'),'反潮先瞄準最虛弱隊員，再波及相鄰格；低於四成血會先撐起結界。分散隊伍並備妥土系攻擊。',{kind:'boss',mp:24,armor:14,mdef:8,tactics:[{skillId:'moon-reflection',target:'FIRST',conditions:selfBelow(40)},{skillId:'lunar-echo',target:'LOWEST_HP'}]}),
+  'star-moth': profile('wind',weapon('星翼飄塵',11,1790,'RANGED',45_000),'較容易打中後排，若同伴重傷則改為織絲治療。',{target:'DEEPEST',mp:12,tactics:[{skillId:'thin-silk',target:'LOWEST_HP',conditions:allyBelow(45)}]}),
+  'lens-sentry': profile('earth',weapon('稜鏡推擊',15,2250,'MELEE_REACH'),'石身減傷，移動慢；先用樹脂薄障支援同伴，消耗完才改用推擊。',{mp:12,armor:18,mdef:8,tactics:[{skillId:'pollen-ward',target:'CLOSEST'}]}),
+  'dusk-wisp': profile('wind',weapon('暮影牽引',12,1860,'RANGED'),'對低血隊員射風針，普通盾牌不擋；注意魔防與回復。',{mp:15,mdef:12,tactics:[{skillId:'dust-lance',target:'LOWEST_HP'}],target:'LOWEST_HP'}),
+  'orrery-keeper': profile('wind',weapon('儀軌重掃',18,2200,'MELEE_REACH'),'平時沿後排所在縱列擴散風鏡；守衛生命低於四成會改以落星打最弱隊員。注意前後階段可用的元素及低血保護。',{kind:'boss',mp:32,armor:16,mdef:12,tactics:[{skillId:'orrery-collapse',target:'LOWEST_HP',conditions:selfBelow(40)},{skillId:'orrery-orbit',target:'DEEPEST'}]}),
 } as const satisfies Record<string,EnemyProfile>;
 export type ExpandedEnemyId=keyof typeof enemyProfiles;

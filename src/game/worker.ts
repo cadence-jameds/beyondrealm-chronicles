@@ -64,7 +64,7 @@ async function protect(bytes:Uint8Array){
 async function command(i:UiIntent):Promise<UiReply>{
  const accept=(message:string):UiReply=>({status:'committed',message});
  if(i.type==='new-game'){
-  await retry(async s=>{if(!s){const seed=freshSeed();await commit(createTimeline(SAVE_ID,Date.now(),initialGame(SAVE_ID,seed)),undefined);}});
+  await retry(async s=>{if(!s){const seed=freshSeed();await commit(createTimeline(SAVE_ID,Date.now(),initialGame(SAVE_ID,seed,{starterKit:true})),undefined);}});
   view='play';publish();return accept('新手札已保存');
  }
  if(i.type==='continue-game'){view='play';await advance(true);return accept('已讀取手札');}

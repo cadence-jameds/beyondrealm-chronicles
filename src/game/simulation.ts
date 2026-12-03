@@ -1,15 +1,16 @@
 import {entityId, type Canonical, type EventDraft, type EventEffects, type LogicalOrderKey, type Reducers, type Registry} from '../kernel';
-import {advance,depart,finishBattle,forceDowned,makePlan,requestReturn,type CargoPolicy,type Depth,type ExpeditionContext,type ExpeditionEffect,type Policy,type Purpose,type RoutePreference,type Transition} from '../expedition';
+import {advance,depart,finishBattle,forceDowned,graphNode,makePlan,requestReturn,type CargoPolicy,type Depth,type ExpeditionContext,type ExpeditionEffect,type Policy,type Purpose,type RoutePreference,type Transition} from '../expedition';
 import {createCharacter,maxHP,maxMP,startBattle,stepBattle,requestBattleWithdrawal,skills,enemyProfiles,monsterSkills,type ExpandedEnemyId,type TacticRule, RULES_VERSION} from '../rules';
 import {HERO,ITEMS,MONSTERS} from './content';
-import {acceptQuest, addItem, available, buy, beginJourney,changeStat, count, currentTown, equipOwned, finishJourney,finishJob,storageHolder, goodsIn, moveUnits, record, recruit, requireRule, sell, startJob, transfer, turnInQuest, validateGame, type Game, type GameReport, type Job} from './town';
+import {acceptQuest, addItem, available, buy, beginJourney,changeStat, count, currentTown, equipOwned, finishJourney,finishJob,storageHolder, goodsIn, moveUnits, record, recruit, requireRule, sell, startJob, transfer, turnInQuest, unequipOwned, validateGame, type Game, type GameReport, type Job} from './town';
+import {buildBattleRecap} from './battle-recap';
 import type {UiLogEntry} from '../ui/model';
 import {findWorldRoute,isRegion,isTown,TOWNS,REGIONAL_INFO} from './world';
 const ARGS='prototype-args-v1', EVENT='prototype-event-v1';
 export const VERSION_RULE=RULES_VERSION;
 const commandKey={
  'recruit':{offer:'s'},'buy':{item:'s',quantity:'n',version:'n',expires:'n',unit:'n'},'sell':{itemId:'s',quantity:'n',version:'n'},
- 'equip':{character:'s',itemId:'s'},'stat':{character:'s',attribute:'s'},'job':{character:'s',kind:'s',ability:'s'},
+ 'equip':{character:'s',itemId:'s'},'unequip':{character:'s',itemId:'s'},'stat':{character:'s',attribute:'s'},'job':{character:'s',kind:'s',ability:'s'},
  'accept-quest':{quest:'s'},'turn-in':{quest:'s'},'swap':{from:'n',to:'n'},'add-member':{character:'s'},'remove-member':{character:'s'},
  'set-tactic':{character:'s',skill:'s',priority:'s'},
  'depart':{depth:'s',route:'s',purpose:'s',policy:'s',cargo:'s',rations:'n',bandages:'n',potions:'n',tools:'n',shortcut:'b'},
@@ -135,6 +136,10 @@ function applyTransition(g:Game,t:Transition,k:LogicalOrderKey,source:string){
     const key='seen:'+encounter.monster;
     if(!g.facts[key])g.facts[key]={key,id:record(g,'bestiary-discovery',source,encounter.monster,order,key),at:order};
    }
+   if(g.reportExpedition===t.state.plan.expeditionId){
+    const name=t.state.currentNodeId?graphNode(t.state.currentNodeId).name:'探索途中';
+    log(g,encounter.id+':encounter',e.at,`${name}：遭遇 ${m.name} ×${encounter.count}。`,'battle');
+   }
    const profile=Object.hasOwn(enemyProfiles,encounter.monster)?enemyProfiles[encounter.monster as ExpandedEnemyId]:undefined;
    const party=t.state.plan.formationSnapshot.map(s=>({character:g.characters[s.characterId]!,row:s.row,column:s.column,tactics:tactics(g,s.characterId)}));
    const enemy=Array.from({length:encounter.count},(_,i)=>({
@@ -166,7 +171,7 @@ function applyTransition(g:Game,t:Transition,k:LogicalOrderKey,source:string){
    }
    record(g,'settlement',source,s.expeditionId,order,s.expeditionId);
    const report:GameReport={...s,returned,lost,logs:[...g.logs]};
-   g.settlement=report;g.archive=[report,...g.archive].slice(0,20);g.active=null;g.battle=null;g.logs=[];
+   g.settlement=report;g.archive=[report,...g.archive].slice(0,20);g.active=null;g.battle=null;g.logs=[];delete g.reportExpedition;
    break;}
   }
  }
@@ -181,13 +186,22 @@ function onBattle(g:Game,order:LogicalOrderKey,source:string){
   if(line.kind==='STARTED'&&line.mpCost!==undefined)record(g,'action-cost',source,line.runner,k,line.id);
   if(line.deltaQ&&line.domain)record(g,'proficiency',source,line.runner,k,line.id);
   if(line.exp)record(g,'experience',source,line.runner,k,line.id);
-  if(line.kind!=='WAIT')log(g,line.id,line.at,line.detail,'battle',[...(line.damage!==undefined?[`傷害 ${line.damage}；目標剩餘生命 ${line.targetHP??'未知'}`]:[]),...(line.mpCost!==undefined?[`消耗 MP ${line.mpCost}；剩餘 ${line.actorMP??'未知'}`]:[])],line.tacticTrace??(line.kind==='STARTED'&&line.skillId?[`${line.runner} 選擇 ${skills[line.skillId]?.name??monsterSkills[line.skillId as keyof typeof monsterSkills]?.name??line.skillId}`]:[]));
+  if(line.kind!=='WAIT'&&g.reportExpedition!==x.plan.expeditionId)log(g,line.id,line.at,line.detail,'battle',[...(line.damage!==undefined?[`傷害 ${line.damage}；目標剩餘生命 ${line.targetHP??'未知'}`]:[]),...(line.mpCost!==undefined?[`消耗 MP ${line.mpCost}；剩餘 ${line.actorMP??'未知'}`]:[])],line.tacticTrace??(line.kind==='STARTED'&&line.skillId?[`${line.runner} 選擇 ${skills[line.skillId]?.name??monsterSkills[line.skillId as keyof typeof monsterSkills]?.name??line.skillId}`]:[]));
  }
  const used=old.rescueKits-next.rescueKits;
  if(used>0)moveUnits(g,'EXPEDITION_SUPPLY','bandage',used,'CONSUMED','rescue',source,order,x.plan.expeditionId);
  const down=next.downed.slice(old.downed.length).map(v=>v.characterId);
  if(down.length)applyTransition(g,forceDowned(x,order.simMs,down,context(g)),{...order,effectOrdinal:n},source);
  if(next.status!=='ACTIVE'&&g.active){
+  if(g.reportExpedition===x.plan.expeditionId){
+   const observed=x.activeEncounter?MONSTERS[x.activeEncounter.monster]:undefined;
+   const recap=buildBattleRecap(next,observed?{enemyName:observed.name}:undefined);
+   if(recap){
+    const place=x.currentNodeId?graphNode(x.currentNodeId).name:'探索途中';
+    const result=recap.outcome==='WON'?'取勝':recap.outcome==='RETREAT'?'撤離戰場':'緊急救援';
+    g.logs.push({id:next.id+':recap',time:showTime(order.simMs),text:`${place}・${result}`,kind:'battle',battleRecap:recap});
+   }
+  }
   if(next.status==='WON'&&x.activeEncounter&&!x.activeEncounter.isBoss){const ev={id:source,key:x.plan.regionId&&x.plan.regionId!=='mine'?'ordinary-victory:'+x.plan.regionId:'ordinary-victory',at:{...order,effectOrdinal:n+1}};g.evidence.push(ev);record(g,'encounter-victory',source,x.activeEncounter.id,ev.at);}
   g.battle=null;applyTransition(g,finishBattle(g.active,order.simMs,next.status,context(g)),{...order,effectOrdinal:n+2},source);
  }
@@ -218,6 +232,7 @@ export const reducers:Reducers<Game>={
    case 'buy':buy(g,asStr(a.item),asNum(a.quantity),asNum(a.version),asNum(a.expires),asNum(a.unit),source,k,typeof a.town==='string'?a.town:undefined);message='已付款，物品已進入城庫';break;
    case 'sell':sell(g,asStr(a.itemId),asNum(a.quantity),asNum(a.version),source,k);message='已出售城庫物品';break;
    case 'equip':equipOwned(g,id,asStr(a.itemId),source,k);message='裝備已更換';break;
+   case 'unequip':unequipOwned(g,id,asStr(a.itemId),source,k);message='已卸下，裝備已放回本鎮城庫';break;
    case 'stat':changeStat(g,id,asStr(a.attribute));message='屬性已提升';break;
    case 'job':{
     const kind=guardedValue(asStr(a.kind),['HP','MP','INJURY','LEARN'] as const) satisfies Job['kind'];
@@ -269,7 +284,7 @@ export const reducers:Reducers<Game>={
       routePreference:guardedValue(asStr(a.route),['LEFT','MIDDLE','RIGHT']) as RoutePreference,explorationPurpose:guardedValue(asStr(a.purpose),['RESOURCE','EXPLORE','CHALLENGE']) as Purpose,
       explorationPolicy:guardedValue(asStr(a.policy),['BREAKTHROUGH','STANDARD','THOROUGH']) as Policy,cargoPolicy:guardedValue(asStr(a.cargo),['KEEP_ALL_IF_FITS','PRIORITIZE_VALUABLE','PRIORITIZE_MISSION','RETURN_WHEN_FULL']) as CargoPolicy,
       useShortcut:a.shortcut===true,supplyManifestIds:supplies.map(i=>i.id),formationSnapshot:p,loadoutSnapshot:Object.fromEntries(p.map(s=>[s.characterId,Object.values(g.characters[s.characterId]!.equipped)])),tacticSnapshot:g.tactic},context(g).facts);
-    g.active=depart(plan);g.settlement=null;g.logs=[];log(g,source,k.simMs,region?`隊伍離開 ${TOWNS[town].name}，前往 ${REGIONAL_INFO[dest].name}。`:'隊伍已離開苔橋鎮，沿山徑前往礦坑。','explore');
+    g.active=depart(plan);if(region)g.reportExpedition=expeditionId;g.settlement=null;g.logs=[];log(g,source,k.simMs,region?`隊伍離開 ${TOWNS[town].name}，前往 ${REGIONAL_INFO[dest].name}。`:'隊伍已離開苔橋鎮，沿山徑前往礦坑。','explore');
     record(g,'depart',source,expeditionId,k);events=planEvents(g,source);message='遠征已出發';break;}
    case 'safe-return':{
     const x=g.active;requireRule(x&&x.plan.expeditionId===asStr(a.expedition),'這趟遠征已經結束');

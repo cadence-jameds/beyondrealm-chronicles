@@ -1,9 +1,11 @@
+import type {RegionId} from '../expedition/types';
+export type {RegionId} from '../expedition/types';
+
 /** Additive original PROTOTYPE content. Coordinates place ink map pins, not simulation distances. */
 export const NEW_CONTENT='prototype-content-v2';
 export const HOME='mossbridge' as const;
-export type TownId=typeof HOME|'willow-village'|'ferrytown';
-export type RegionId='mine'|'meadow'|'willow'|'ruins'|'ferry'|'ridge';
-type Gate='meadow'|'willow'|'ruins'|'ferry';
+export type TownId=typeof HOME|'willow-village'|'ferrytown'|'ambermill'|'cloudwatch';
+type Gate='meadow'|'willow'|'ruins'|'ferry'|'orchard'|'marsh';
 export type LocalService='recruit'|'shop'|'heal'|'learn'|'quests';
 export type WorldNode={id:string;name:string;description:string;kind:'town'|'region'|'waypoint';x:number;y:number;art:string;gate?:Gate};
 export type TownDef={id:TownId;name:string;lead:string;art:string;services:Readonly<Partial<Record<LocalService,string>>>;mentor:readonly string[];merchandise:readonly string[]};
@@ -12,6 +14,9 @@ export const TOWNS:Readonly<Record<TownId,TownDef>>={
  mossbridge:{id:'mossbridge',name:'苔橋鎮',lead:'苔痕攀過石橋。鎮上的人正在替穿過異界之門的陌生旅人留一盞燈。',art:'town',services:{recruit:'諾爾的遠征會所',shop:'艾索的商店',heal:'梅雅的療養所',learn:'諾瓦的研習室',quests:'菲伊的委託簿'},merchandise:baseShop,mentor:['ember','stone-sweep','spring','shell','sword-arc','shield-guard']},
  'willow-village':{id:'willow-village',name:'垂柳村',lead:'木橋與曬藥棚支在樹根之間。村人用風鈴回應遠征隊，也辨認林中不尋常的足音。',art:'willow-village',services:{recruit:'槐婆的林間客舍',shop:'藥草交換鋪',heal:'白蓁的藥棚',learn:'柳川的靜修環',quests:'槐婆的公告繩'},merchandise:['ration','potion','bandage','toolkit','thorn-spear','linen-coat'],mentor:['spring','river-mend','gale-cut','stone-aegis']},
  ferrytown:{id:'ferrytown',name:'灰蘆渡鎮',lead:'河面窄而冷。渡人把船繫在長竿下，銅匠的爐火依水位映出不同顏色。',art:'ferrytown',services:{recruit:'葦燈守望所',shop:'銅青的鍛具交換',heal:'渡口急救站',learn:'伊潮的觀潮書房',quests:'守渡人的航務簿'},merchandise:['ration','potion','bandage','toolkit','river-bow','bronze-shield','frost-coat','warden-charm'],mentor:['ember','river-mend','stone-aegis','piercing-lunge']},
+
+ ambermill:{id:'ambermill',name:'琥珀磨坊鎮',lead:'有風時，磨輪下的銅篩會敲出聲響。果農和採石工在這裡交換晚餐與消息。',art:'ambermill',services:{recruit:'穀輪旅舍',shop:'金皮果商行',heal:'溫爐醫館',learn:'老磨坊的研習室',quests:'磨輪公所'},merchandise:['ration','potion','bandage','toolkit','broadblade','thorn-spear','bronze-shield'],mentor:['shell','sword-arc','shield-guard','piercing-lunge']},
+ cloudwatch:{id:'cloudwatch',name:'望雲關',lead:'河岸之上的山牆為旅人擋住深夜霧氣。守關人把今晚的星象寫在灶旁。',art:'cloudwatch',services:{recruit:'聽雨驛站',shop:'關樓遠行舖',heal:'值夜醫棚',learn:'星候書閣',quests:'關門外的告示牆'},merchandise:['ration','potion','bandage','toolkit','river-bow','frost-coat','warden-charm'],mentor:['gale-cut','ember','river-mend','stone-aegis']},
 };
 export const REGIONAL_INFO:Readonly<Record<RegionId,{name:string;home:TownId;hazard:string;level:string;resource:string;deeper:number;gate?:Gate;art:string}>>={
  mine:{name:'邊境廢棄礦坑',home:'mossbridge',hazard:'外圍洞鼠；深處硬殼生物和受損升降機。',level:'入門至高風險',resource:'銅礦石、甲蟲硬殼',deeper:4,art:'mine-entry'},
@@ -20,6 +25,11 @@ export const REGIONAL_INFO:Readonly<Record<RegionId,{name:string;home:TownId;haz
  ruins:{name:'古鐘遺跡',home:'willow-village',hazard:'鐘聲可喚醒守衛；帶工具可處理機關。',level:'中高',resource:'銅鐘印記',deeper:3,gate:'willow',art:'ruins'},
  ferry:{name:'灰蘆河灣',home:'ferrytown',hazard:'河霧、潮濕路面，還有伏在渡口下的重甲。',level:'中高',resource:'河心珠',deeper:3,gate:'ruins',art:'ferry'},
  ridge:{name:'冷光山脊',home:'ferrytown',hazard:'鋒面與長距離襲擊；高地生物的攻擊很重。',level:'高風險',resource:'冷光晶石',deeper:3,gate:'ferry',art:'ridge'},
+
+ orchard:{name:'金蘋果園',home:'ambermill',hazard:'蜂棚的小徑可近看，但不能直達果農的分揀棚。',level:'入門',resource:'琥珀蘋果',deeper:3,gate:'meadow',art:'orchard'},
+ quarry:{name:'回音採石場',home:'ambermill',hazard:'碎屑常掩住石階；注意回聲和裝載路。',level:'中等',resource:'回音板岩',deeper:3,gate:'orchard',art:'quarry'},
+ marsh:{name:'月鏡濕地',home:'cloudwatch',hazard:'斷堤與水深限制通行；白蘆高坵可繞行。',level:'中高',resource:'月光蘆葦',deeper:3,gate:'ferry',art:'marsh'},
+ observatory:{name:'失落星臺',home:'cloudwatch',hazard:'鏡廊與懸梯有回路；守衛守著天圖轉輪。',level:'高風險',resource:'墜星碎片',deeper:3,gate:'marsh',art:'observatory'},
 };
 const node=(id:string,name:string,kind:WorldNode['kind'],x:number,y:number,description:string,art:string,gate?:Gate):WorldNode=>({id,name,kind,x,y,description,art,...(gate?{gate}:{})});
 export const WORLD_NODES:readonly WorldNode[]=[
@@ -47,6 +57,18 @@ export const WORLD_NODES:readonly WorldNode[]=[
  node('high-trestle','望風棧橋','waypoint',77,44,'沿高岸向山風方向拾級。','ridge','ferry'),
  node('snow-step','雪階','waypoint',81,28,'海拔升高，路面窄且多碎石。','ridge','ferry'),
  node('ridge-saddle','山鞍','waypoint',87,17,'在此可望見冷光山脊，山道仍須步行上升。','ridge','ferry'),
+
+ node('ambermill','琥珀磨坊鎮','town',26,54,TOWNS.ambermill.lead,'ambermill','meadow'),
+ node('apple-lane','蜜果小路','waypoint',32,57,'沿蜂牌小徑走，不要穿越果樹間的籬笆。','orchard','meadow'),
+ node('orchard','金蘋果園','region',37,60,REGIONAL_INFO.orchard.hazard,'orchard','meadow'),
+ node('cutter-road','石匠坡','waypoint',34,72,'木輪的壓痕通往坡上的採石台。','quarry','orchard'),
+ node('quarry','回音採石場','region',41,79,REGIONAL_INFO.quarry.hazard,'quarry','orchard'),
+ node('watch-steps','望雲階','waypoint',69,73,'石階通往可避霧的城關。','cloudwatch','ferry'),
+ node('cloudwatch','望雲關','town',66,83,TOWNS.cloudwatch.lead,'cloudwatch','ferry'),
+ node('reed-causeway','月堤','waypoint',71,89,'低窪處在漲水時難以通行，應辨認石柱。','marsh','ferry'),
+ node('marsh','月鏡濕地','region',76,94,REGIONAL_INFO.marsh.hazard,'marsh','ferry'),
+ node('astral-ramp','盤星坡','waypoint',61,89,'巡路記號沿山坡轉向廢棄星臺。','observatory','marsh'),
+ node('observatory','失落星臺','region',57,95,REGIONAL_INFO.observatory.hazard,'observatory','marsh'),
 ];
 export type WorldEdge={a:string;b:string;minutes:number;gate?:Gate};
 const edge=(a:string,b:string,minutes:number,gate?:Gate):WorldEdge=>({a,b,minutes,...(gate?{gate}:{})});
@@ -59,6 +81,13 @@ export const WORLD_EDGES:readonly WorldEdge[]=[
  edge('ruin-fork','east-levee',4,'ruins'),edge('east-levee','reed-gate',4,'ruins'),edge('reed-gate','ferrytown',3,'ruins'),
  edge('ferrytown','towpath',2,'ruins'),edge('towpath','ferry',4,'ruins'),
  edge('ferrytown','high-trestle',4,'ferry'),edge('high-trestle','snow-step',4,'ferry'),edge('snow-step','ridge-saddle',3,'ferry'),edge('ridge-saddle','ridge',3,'ferry'),
+
+ edge('old-mill','ambermill',4,'meadow'),
+ edge('ambermill','apple-lane',2,'meadow'),edge('apple-lane','orchard',3,'meadow'),
+ edge('ambermill','cutter-road',3,'orchard'),edge('cutter-road','quarry',5,'orchard'),
+ edge('ferrytown','watch-steps',4,'ferry'),edge('watch-steps','cloudwatch',3,'ferry'),
+ edge('cloudwatch','reed-causeway',3,'ferry'),edge('reed-causeway','marsh',4,'ferry'),
+ edge('cloudwatch','astral-ramp',4,'marsh'),edge('astral-ramp','observatory',5,'marsh'),
 ];
 export const worldNode=(id:string)=>WORLD_NODES.find(n=>n.id===id);
 export const isTown=(s:unknown):s is TownId=>typeof s==='string'&&Object.hasOwn(TOWNS,s);

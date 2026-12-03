@@ -1,3 +1,4 @@
+import type { BattleRecap } from '../game/battle-recap';
 /** All game data is read-only presentation of the last committed snapshot. */
 export type UiValue = null | boolean | number | string | readonly UiValue[] | { readonly [key: string]: UiValue };
 export type UiArgs = Readonly<Record<string, UiValue>>;
@@ -19,11 +20,15 @@ export interface UiCard {
  readonly facts?: readonly UiFact[]; readonly actions?: readonly UiAction[]; readonly tone?: 'safe' | 'warn' | 'danger' | 'neutral';
  readonly section?: string; readonly icon?: string;
 }
+export interface UiEquipmentSlot {
+ readonly id: string; readonly title: string; readonly item?: UiCard;
+ readonly choices?: readonly (UiCard & {readonly comparison?: readonly UiFact[]})[];
+}
 export interface UiPerson extends UiCard {
  readonly hp: number; readonly maxHp: number; readonly mp: number; readonly maxMp: number;
  readonly level: number; readonly exp?: number; readonly nextExp?: number; readonly condition: string; readonly principal?: boolean;
  readonly stats?: readonly UiFact[]; readonly talents?: readonly UiCard[]; readonly equipment?: readonly UiCard[];
- readonly proficiencies?: readonly UiCard[]; readonly memories?: readonly string[];
+ readonly equipmentSlots?: readonly UiEquipmentSlot[]; readonly proficiencies?: readonly UiCard[]; readonly memories?: readonly string[];
 }
 export interface UiFormation {
  /** Left to right, front to rear. Exactly nine slots. Empty slots are null. */
@@ -43,7 +48,7 @@ export interface UiGraph {
 }
 export interface UiLogEntry {
  readonly id: string; readonly time: string; readonly text: string; readonly kind: 'explore' | 'battle' | 'return' | 'world' | 'loot';
- readonly detail?: readonly string[]; readonly tactics?: readonly string[];
+ readonly battleRecap?: BattleRecap; readonly detail?: readonly string[]; readonly tactics?: readonly string[];
 }
 export interface UiArchive extends UiCard { readonly entries: readonly UiLogEntry[] }
 export interface UiTrip {
@@ -96,7 +101,11 @@ export interface UiPrep {
 }
 export type Service = 'recruit' | 'shop' | 'heal' | 'learn' | 'quests' | 'bag' | 'tactics';
 export type UiRoute = 'town' | 'party' | 'map' | 'expedition' | 'journal' | 'more' | 'settings' | 'plan' | 'chronicle' | Service;
-export interface UiService { readonly title: string; readonly lead?: string; readonly cards: readonly UiCard[]; readonly image?: string }
+export interface UiShopOffer extends UiCard {
+ readonly unitPrice: number; readonly maxQuantity: number; readonly owned?: number; readonly action: UiAction;
+}
+export interface UiShop {readonly silver: number; readonly buy: readonly UiShopOffer[]; readonly sell: readonly UiShopOffer[]}
+export interface UiService {readonly shop?: UiShop; readonly title: string; readonly lead?: string; readonly cards: readonly UiCard[]; readonly image?: string }
 export interface GameView {
  readonly version: string; readonly phase: 'loading' | 'title' | 'play' | 'error';
  readonly phaseMessage?: string; readonly titleArt?: string; readonly titleActions?: readonly UiAction[];

@@ -24,8 +24,10 @@ def sheet(src,sub,names,cols,rows,cut=0,target=None,transparent=False):
     for n,name in enumerate(names):
         y,x=divmod(n,cols)
         crop=im.crop((round(x*w/cols)+cut,round(y*h/rows)+cut,round((x+1)*w/cols)-cut,round((y+1)*h/rows)-cut))
-        if transparent and src in {'ordinary-a','ordinary-b','bosses-v2','region-items','gear-v2','abilities-v2'}:
-            cutoff=62 if src=='ordinary-b' and n<3 else 8
+        if transparent and src in {'ordinary-a','ordinary-b','bosses-v2','region-items','gear-v2','abilities-v2','gear-v3-early','gear-v3-late','beasts-v3a','beasts-v3b','loot-v3'}:
+            cutoff=62 if src=='ordinary-b' and n<3 else 26 if src=='beasts-v3b' and n==5 else 8
+            if src=='beasts-v3a':
+                cutoff=(173,160,155,216,190,185,176,205)[n]
             crop.putalpha(crop.getchannel('A').point(lambda a: min(255, max(0, round((a-cutoff)*255/(255-cutoff))))))
         export(crop,f'{sub}/{name}.webp',target,transparent=transparent)
 def scene(src,out):
@@ -79,3 +81,28 @@ for src,category,names,cols,rows in (
 ):
     if (tmp/f'{src}.webp').exists():
         sheet(src,category,names,cols,rows,5,(256,256),True)
+
+# v0.3 expansion assets retain their own sources; none replace v0.1/v0.2 art.
+for src,category,names,cols,rows in (
+    ('towns-v3','locations',['ambermill','cloudwatch'],1,2),
+    ('regions-v3a','locations',['orchard','quarry'],1,2),
+    ('regions-v3b','locations',['marsh','observatory'],1,2),
+    ('recruits-v3','portraits',['recruit-sela','recruit-ald','recruit-neri','recruit-ves'],2,2),
+):
+    if (tmp/f'{src}.webp').exists():
+        sheet(src,category,names,cols,rows,4)
+for src,names in (
+    ('gear-v3-early',['plain-sword','wood-spear','practice-bow','wicker-shield','padded-vest','thread-charm']),
+    ('gear-v3-late',['tempered-sword','iron-lance','wind-bow','iron-shield','layered-coat','amber-amulet']),
+):
+    if (tmp/f'{src}.webp').exists():
+        sheet(src,'items',names,3,2,6,(256,256),True)
+for src,names in (
+    ('beasts-v3a',['orchard-bee','windfall-mimic','hedge-jay','graftkeeper','slate-crab','echo-bat','scree-crawler','quarry-colossus']),
+    ('beasts-v3b',['mirror-frog','bog-wisp','reed-weaver','moonback','star-moth','lens-sentry','dusk-wisp','orrery-keeper']),
+):
+    if (tmp/f'{src}.webp').exists():
+        sheet(src,'monsters',names,4,2,5,(460,460),True)
+
+if (tmp/'loot-v3.webp').exists():
+    sheet('loot-v3','items',['amber-apple','echo-slate','moon-reed','star-fragment'],2,2,5,(256,256),True)

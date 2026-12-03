@@ -36,6 +36,26 @@ function prepared(seed:string,offerIds: string[],buyKit:boolean){
   return s;
 }
 describe('expedition game coordinator integration',()=>{
+  it('validates fresh solo starter mine and meadow scouting over five actual game seeds each',()=>{
+    for(const region of ['mine','meadow'] as const){
+      const evidence=[];
+      for(const seed of ['e4','54','91','3a','44']){
+        const first=createTimeline(ID,ANCHOR,initialGame(ID,seed.repeat(32),{starterKit:true}));
+        const departed=command(first,'depart-starter','depart',{...args,region},0);
+        const settled=run(departed,60*MINUTE);
+        const report=settled.domain.settlement!;
+        expect(settled.domain.archive).toHaveLength(1);
+        expect(goodsIn(settled.domain,'TOWN_STORAGE',region==='mine'?'mine-tag':'meadow-herb').length).toBeGreaterThan(0);
+        evidence.push({seed,elapsedSeconds:Math.round(report.elapsedMs/1000),hp:settled.domain.characters.hero!.currentHP,
+          end:report.endReason,termination:report.termination,combat:report.logs.some(l=>l.kind==='battle'),nodes:report.traveled,returned:report.returned});
+      }
+      console.log('First-use starter evidence',region,JSON.stringify(evidence));
+      expect(evidence.every(e=>e.termination==='RETURNED_SAFE'&&e.hp>0)).toBe(true);
+      expect(evidence.every(e=>e.nodes.includes(region+'.n02' as `${typeof region}.n02`))).toBe(true);
+      expect(evidence.filter(e=>e.end==='OBJECTIVE_DONE').length).toBeGreaterThanOrEqual(4);
+    }
+  });
+
   it('drives real automatic combat and exactly one settlement from actual commands and elapsed time',()=>{
     const s=run(start(),60*MINUTE);
     expect(s.terminalEvents.some(e=>e.sourceId.startsWith('id:encounter:')&&e.terminalState==='RESOLVED')).toBe(true);

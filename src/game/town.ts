@@ -19,6 +19,7 @@ export type Game={
  townId?:TownId;residences?:Record<string,TownId>;journey?:Journey;
  tacticConfig?:Record<string,Record<string,{condition:'ALWAYS'|'SELF_HP_BELOW'|'ALLY_HP_BELOW'|'MP_AT_LEAST'|'ENEMY_COUNT_AT_LEAST';value:number;target:'FIRST'|'LOWEST_HP'|'CLOSEST'}>>;
  memories?:Record<string,string[]>;
+ starterKit?:true; reportExpedition?:string;
  receipts:Record<string,Receipt>;active:Expedition|null;battle:BattleState|null;logs:UiLogEntry[];archive:GameReport[];settlement:GameReport|null;
 };
 export function requireRule(condition:unknown,reason:string):asserts condition{if(!condition)throw Error(reason);}
@@ -59,10 +60,19 @@ export function moveUnits(g:Game,from:Where,def:string,n:number,to:Where,holder:
  for(const i of goodsIn(g,from,def,fromHolder)){if(n<=0)break;const qty=Math.min(i.quantity,n);moved.push(transfer(g,i,qty,to,holder,source,k));n-=qty;}
  return moved;
 }
-export function initialGame(saveId:string,seed:string):Game{
- const hero=createCharacter({id:HERO,name:'林舟',seed,protagonist:true,gear:['rust-sword','linen-coat']});
+const additionalMerch:Partial<Record<TownId,readonly string[]>>={
+  mossbridge:['plain-sword','wood-spear','practice-bow','wicker-shield','padded-vest','thread-charm'],
+  ambermill:['tempered-sword','iron-shield'],
+  cloudwatch:['iron-lance','wind-bow','layered-coat','amber-amulet'],
+};
+export const merchandise=(town:TownId):readonly string[]=>[...new Set([...(additionalMerch[town]??[]),...TOWNS[town].merchandise])];
+export const sellPrice=(definition:string):number=>{const d=ITEMS[definition];return d&&d.kind!=='quest'&&d.price>0?Math.max(1,Math.floor(d.price/2)):0;};
+const beginnerRecruitGear:Readonly<Record<string,string>>={'recruit.ren':'plain-sword','recruit.mira':'practice-bow','recruit.eden':'wood-spear','recruit.linn':'plain-sword'};
+export function initialGame(saveId:string,seed:string,options?:{starterKit?:boolean}):Game{
+ const hero=createCharacter({id:HERO,name:'林舟',seed,protagonist:true,gear:options?.starterKit?['plain-sword','padded-vest']:['rust-sword','linen-coat']});
  const g:Game={saveId,seed,gold:150,characters:{[HERO]:hero},portraits:{[HERO]:HERO},formation:[null,HERO,null,null,null,null,null,null,null],tactic:{},items:{},stock:{},stockVersion:{},offers:[],jobs:{},quests:{},facts:{},evidence:[],receipts:{},active:null,battle:null,logs:[],archive:[],settlement:null};
- for(const [id,def] of Object.entries(ITEMS)){if(def?.stock&&TOWNS[HOME].merchandise.includes(id)){g.stock[id]=def.stock;g.stockVersion[id]=1;}}
+ if(options?.starterKit)g.starterKit=true;
+ for(const [id,def] of Object.entries(ITEMS)){if(def?.stock&&(g.starterKit?merchandise(HOME):TOWNS[HOME].merchandise).includes(id)){g.stock[id]=def.stock;g.stockVersion[id]=1;}}
  for(const item of new Set(Object.values(hero.equipped)))addItem(g,item,1,'CHARACTER_EQUIPPED',HERO,'genesis');
  addItem(g,'ration',5,'TOWN_STORAGE','town','genesis');addItem(g,'bandage',2,'TOWN_STORAGE','town','genesis');
  return g;
@@ -73,13 +83,14 @@ export function recruit(g:Game,offer:string,seed:string,source:string,k:LogicalO
  const p=RECRUITS.find(r=>r.id===offer);requireRule(!g.journey,'移動途中無法招募');requireRule(p&&(p.town??HOME)===currentTown(g)&&!g.offers.includes(offer),'這位夥伴已受聘或不在候選名單');
  requireRule(g.gold>=p.cost,'銀幣不足');
  const id=entityId(g.saveId,'character',[offer,CONTENT,'first-hire']);
- const c=createCharacter({id,name:p.name,seed,gear:[p.gear],baseHP:p.hp,...(p.learned?{learned:p.learned}:offer==='recruit.eden'?{learned:['ember']}:offer==='recruit.linn'?{learned:['spring']}:{})});
- g.characters[id]=c;if(currentTown(g)!==HOME)(g.residences??={})[id]=currentTown(g);g.portraits[id]=offer;g.gold-=p.cost;g.offers.push(offer);addItem(g,p.gear,1,'CHARACTER_EQUIPPED',id,source);
+ const gear=(g.starterKit?beginnerRecruitGear[offer]:undefined)??p.gear;
+ const c=createCharacter({id,name:p.name,seed,gear:[gear],baseHP:p.hp,...(p.learned?{learned:p.learned}:offer==='recruit.eden'?{learned:['ember']}:offer==='recruit.linn'?{learned:['spring']}:{})});
+ g.characters[id]=c;if(currentTown(g)!==HOME)(g.residences??={})[id]=currentTown(g);g.portraits[id]=offer;g.gold-=p.cost;g.offers.push(offer);addItem(g,gear,1,'CHARACTER_EQUIPPED',id,source);
  if(!g.active){const free=g.formation.indexOf(null);if(free>=0&&g.formation.filter(Boolean).length<5)g.formation[free]=id;}
  return record(g,'recruit',source,id,k,offer);
 }
 export function quote(g:Game,id:string,sim:number){
- const item=ITEMS[id],town=currentTown(g);requireRule(item&&TOWNS[town].merchandise.includes(id),'此城鎮沒有販售此物品');
+ const item=ITEMS[id],town=currentTown(g);requireRule(item&&merchandise(town).includes(id),'此城鎮沒有販售此物品');
  const key=town===HOME?id:town+':'+id;const bucket=Math.floor(sim/120000);
  const total=Math.max(1,item.price+(town==='ferrytown'&&id==='ration'?1:town==='willow-village'&&id==='potion'?-2:0));
  return {total,version:g.stockVersion[key]??0,expiresAt:(bucket+1)*120000,stock:item.stock?g.stock[key]??item.stock:null,town,key};
@@ -100,8 +111,8 @@ export function buy(g:Game,id:string,n:number,version:number,expiresAt:number,un
 export function sell(g:Game,id:string,qty:number,version:number,source:string,k:LogicalOrderKey){
  const i=Object.hasOwn(g.items,id)?g.items[id]:undefined;
  requireRule(!g.journey&&i?.where==='TOWN_STORAGE'&&i.holder===storageHolder(currentTown(g))&&i.version===version,'只能販售仍在城庫且報價未變動的物資');
- const p=ITEMS[i.definition];requireRule(p&&p.price>0&&p.kind!=='quest','任務物品不可販售');
- transfer(g,i,qty,'CONSUMED','merchant',source,k);g.gold+=Math.max(1,Math.floor(p.price/2))*qty;
+ const price=sellPrice(i.definition);requireRule(price>0,'任務物品不可販售');
+ transfer(g,i,qty,'CONSUMED','merchant',source,k);g.gold+=price*qty;
  return record(g,'sale',source,id,k);
 }
 export function equipOwned(g:Game,character:string,itemId:string,source:string,k:LogicalOrderKey){
@@ -110,6 +121,13 @@ export function equipOwned(g:Game,character:string,itemId:string,source:string,k
  const next=equip(c,i.definition); const kept=new Set(Object.values(next.equipped));const old=goodsIn(g,'CHARACTER_EQUIPPED',undefined,c.id);
  for(const item of old)if(!kept.has(item.definition)||item.definition===i.definition)transfer(g,item,1,'TOWN_STORAGE',storageHolder(currentTown(g)),source,k);
  transfer(g,i,1,'CHARACTER_EQUIPPED',c.id,source,k);g.characters[c.id]=next;
+}
+export function unequipOwned(g:Game,character:string,itemId:string,source:string,k:LogicalOrderKey){
+ const c=available(g,character),i=Object.hasOwn(g.items,itemId)?g.items[itemId]:undefined;
+ requireRule(i?.where==='CHARACTER_EQUIPPED'&&i.holder===character&&ITEMS[i.definition]?.kind==='gear','該角色沒有穿戴這件裝備');
+ const worn={...c.equipped};
+ for(const slot of equipment[i.definition]!.slots){requireRule(worn[slot]===i.definition,'裝備部位不一致');delete worn[slot];}
+ transfer(g,i,1,'TOWN_STORAGE',storageHolder(currentTown(g)),source,k);g.characters[c.id]={...c,equipped:worn};
 }
 export function changeStat(g:Game,id:string,key:string){requireRule(attributeKeys.includes(key as Attribute),'找不到此屬性');g.characters[id]=spendAttribute(available(g,id),key as Attribute);}
 export function startJob(g:Game,character:string,kind:Job['kind'],ability:string|null,source:string,k:LogicalOrderKey){

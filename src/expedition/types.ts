@@ -1,4 +1,4 @@
-export const REGION_IDS = ['mine','meadow','willow','ruins','ferry','ridge'] as const;
+export const REGION_IDS = ['mine','meadow','willow','ruins','ferry','ridge','orchard','quarry','marsh','observatory'] as const;
 export type RegionId = typeof REGION_IDS[number];
 export type NodeId = `${RegionId}.n${string}`;
 export type Depth = 1 | 2 | 3 | 4;
@@ -17,9 +17,13 @@ export type MonsterId = 'rat' | 'beetle' | 'bat' | 'queen'
  | 'grove-fox' | 'sap-sprite' | 'silk-moth' | 'briar-stag'
  | 'stone-sentry' | 'dust-wisp' | 'bronze-hound' | 'bell-warden'
  | 'river-crab' | 'reed-serpent' | 'fog-lantern' | 'floodback'
- | 'peak-hawk' | 'ice-sprite' | 'shale-goat' | 'rime-drake';
+ | 'peak-hawk' | 'ice-sprite' | 'shale-goat' | 'rime-drake'
+ | 'orchard-bee' | 'windfall-mimic' | 'hedge-jay' | 'graftkeeper'
+ | 'slate-crab' | 'echo-bat' | 'scree-crawler' | 'quarry-colossus'
+ | 'mirror-frog' | 'bog-wisp' | 'reed-weaver' | 'moonback'
+ | 'star-moth' | 'lens-sentry' | 'dusk-wisp' | 'orrery-keeper';
 export type SupplyId = 'ration' | 'toolkit' | 'bandage' | 'potion';
-export type DropId = 'copper-ore' | 'mine-tag' | 'chitin' | 'meadow-herb' | 'willow-resin' | 'ruins-sigil' | 'river-pearl' | 'ridge-crystal';
+export type DropId = 'copper-ore' | 'mine-tag' | 'chitin' | 'meadow-herb' | 'willow-resin' | 'ruins-sigil' | 'river-pearl' | 'ridge-crystal' | 'amber-apple' | 'echo-slate' | 'moon-reed' | 'star-fragment';
 export type FactId = `${NodeId}:${DiscoveryKind}` | 'ElevatorRepaired' | 'BossFirstDefeated' | `${Exclude<RegionId,'mine'>}:GuardianDefeated`;
 export type TransitLeg = Readonly<{from:string;to:string;ms:number}>;
 export type PlanInput = {

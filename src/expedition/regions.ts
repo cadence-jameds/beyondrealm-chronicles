@@ -21,7 +21,7 @@ type Shape = {
   guardian:MonsterId; guardianName:string; dropId:DropId; hazardPercent:number; warning:string; clue:string;
 };
 function expansion(s:Shape):RegionGraph {
-  const {id}=s, c=`region-${id}-prototype-v2`;
+  const {id}=s, c=`region-${id}-prototype-v${['orchard','quarry','marsh','observatory'].includes(id)?3:2}`;
   const n=(i:number):NodeId=>`${id}.n0${i}`;
   const xs=[50,50,16,50,84,76,23], ys=[7,25,48,48,48,83,83];
   const nodes=s.nodeNames.map((name,index):RegionNode=>{
@@ -42,6 +42,10 @@ function expansion(s:Shape):RegionGraph {
       case 'willow': return [...supported.filter(x=>!(x.a===n(5)&&x.b===n(6))),edge(5,4,2)];
       case 'ruins': return [...supported.filter(x=>!(x.a===n(3)&&x.b===n(6))),edge(7,6,2)];
       case 'ferry': return [...supported.filter(x=>!(x.a===n(4)&&x.b===n(6))),edge(4,5,2)];
+      case 'orchard': return [...supported.filter(x=>!(x.a===n(4)&&x.b===n(7))),edge(4,3,1),edge(3,5,2)];
+      case 'quarry': return [...supported.filter(x=>!(x.a===n(3)&&x.b===n(6))),edge(7,6,4),edge(3,4,3)];
+      case 'marsh': return [...supported.filter(x=>!(x.a===n(4)&&x.b===n(6))),edge(4,5,4),edge(3,4,2)];
+      case 'observatory': return [...supported.filter(x=>!(x.a===n(5)&&x.b===n(6))&&!(x.a===n(3)&&x.b===n(7))),edge(7,6,3),edge(3,4,2)];
       case 'ridge': return [...supported.filter(x=>!(x.a===n(5)&&x.b===n(6))),edge(7,6,3),edge(3,4,2)];
     }
   })();
@@ -70,6 +74,18 @@ export const REGIONS: readonly RegionGraph[] = [
   expansion({id:'ridge',name:'冷光山脊',art:'ridge',nodeNames:['雪刻路標','斜風岔脊','頁岩羊徑','風雪石屋','銀鷹窄道','霧霜龍穴','三界遠眺臺'],
     exploreMinutes:[2,5,7,6,8,9,6],travelMinutes:[2,3,2,3,3,2],ordinary:['peak-hawk','ice-sprite','shale-goat'],guardian:'rime-drake',guardianName:'霜翼龍獸',
     dropId:'ridge-crystal',hazardPercent:58,warning:'山區撤離費時。幼龍的遠距寒氣會威脅後列。',clue:'石屋的遠行手冊勾畫出龍穴與開敞的山頂避風處。'}),
+  expansion({id:'orchard',name:'金蘋果園',art:'orchard',nodeNames:['紅籬門','果梯岔口','落果埡','蜂籠道','曬木臺','接枝母樹','分揀棚'],
+    exploreMinutes:[1,3,5,5,4,7,4],travelMinutes:[1,2,1,2,2,1],ordinary:['orchard-bee','windfall-mimic','hedge-jay'],guardian:'graftkeeper',guardianName:'接枝守護者',
+    dropId:'amber-apple',hazardPercent:36,warning:'母樹守護者會保護周圍的果樹。',clue:'蜂籠道不能直達分揀棚；改走落果埡繞過去。'}),
+  expansion({id:'quarry',name:'回音採石場',art:'quarry',nodeNames:['刻鑿門','石屑岔路','階梯碎堆','回聲石槽','礫床坡','主切割臺','舊裝載場'],
+    exploreMinutes:[2,4,5,7,6,9,4],travelMinutes:[2,2,2,3,3,2],ordinary:['slate-crab','echo-bat','scree-crawler'],guardian:'quarry-colossus',guardianName:'裂岩巨像',
+    dropId:'echo-slate',hazardPercent:46,warning:'巨像封住切割臺；從碎堆方向前往時要經過裝載場。',clue:'回聲石槽記錄石工的鑿痕，也能辨讀搬運路線。'}),
+  expansion({id:'marsh',name:'月鏡濕地',art:'marsh',nodeNames:['淺灘橡木牌','水上岔樁','倒影井','斷堤石板','白蘆高坵','落月浮洲','渡鳥木棧'],
+    exploreMinutes:[2,5,6,5,8,9,5],travelMinutes:[2,1,2,3,3,1],ordinary:['mirror-frog','bog-wisp','reed-weaver'],guardian:'moonback',guardianName:'月紋巨龜',
+    dropId:'moon-reed',hazardPercent:51,warning:'月紋巨龜藏在水面下；斷堤不通，從高坵繞行較費時。',clue:'覆泥的石板記著可踩的堤樁；別把月光倒影當踏石。'}),
+  expansion({id:'observatory',name:'失落星臺',art:'observatory',nodeNames:['測星界牌','雙環門','星角量室','黃銅鏡廊','風鈴懸梯','天圖轉輪','穹頂回望臺'],
+    exploreMinutes:[2,5,8,7,7,10,6],travelMinutes:[2,2,3,3,4,2],ordinary:['star-moth','lens-sentry','dusk-wisp'],guardian:'orrery-keeper',guardianName:'星軌守衛',
+    dropId:'star-fragment',hazardPercent:57,warning:'星軌守衛不易近身。懸梯過不了轉輪，需先繞回穹頂。',clue:'鏡面護欄仍有刻度；量室經鏡廊方能通往穹頂。'}),
 ];
 export const REGIONS_BY_ID = Object.freeze(Object.fromEntries(REGIONS.map(r=>[r.id,r])) as Record<RegionId,RegionGraph>);
 export function regionGraph(id:RegionId):RegionGraph{
@@ -113,8 +129,15 @@ export function graphOutbound(regionId:RegionId,depth:Depth,branch:RoutePreferen
       if(r.id==='ruins'&&branch==='LEFT')path.push('ruins.n07');
       if(r.id==='ferry'&&branch==='MIDDLE')path.push('ferry.n05');
       if(r.id==='ridge'&&branch==='RIGHT')path.push('ridge.n07');
+      if(r.id==='quarry'&&branch==='LEFT')path.push('quarry.n07');
+      if(r.id==='marsh'&&branch==='MIDDLE')path.push('marsh.n05');
+      if(r.id==='observatory'&&branch==='RIGHT')path.push('observatory.n07');
       path.push(r.guardianNodeId);
-    }else path.push(`${r.id}.n07`);
+    }else {
+      if(r.id==='orchard'&&branch==='MIDDLE')path.push('orchard.n03');
+      if(r.id==='observatory'&&branch==='LEFT')path.push('observatory.n04');
+      path.push(`${r.id}.n07`);
+    }
   }
   return path;
 }

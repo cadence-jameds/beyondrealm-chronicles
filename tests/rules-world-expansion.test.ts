@@ -20,10 +20,19 @@ const expectedBossActions={
 
 describe('v0.2 content adds to existing G03/G05 without extra player domains',()=>{
   it('has 15 normal profiles and five bosses with legal baseline attacks and honest distinct hints',()=>{
-    expect(Object.values(enemyProfiles).filter(x=>x.kind==='normal')).toHaveLength(15);
-    expect(Object.values(enemyProfiles).filter(x=>x.kind==='boss')).toHaveLength(5);
-    expect(new Set(Object.values(enemyProfiles).map(x=>x.hint)).size).toBe(20);
-    const normalProfiles=Object.entries(enemyProfiles).filter(([,config])=>config.kind==='normal');
+    // The original v0.2 cohort remains the exact 20 IDs below when later releases add new regions.
+    const v02=[
+      'field-hare','thistle-slime','crow-scout','hedge-guardian',
+      'grove-fox','sap-sprite','silk-moth','briar-stag',
+      'stone-sentry','dust-wisp','bronze-hound','bell-warden',
+      'river-crab','reed-serpent','fog-lantern','floodback',
+      'peak-hawk','ice-sprite','shale-goat','rime-drake',
+    ] as const satisfies readonly ExpandedEnemyId[];
+    const cohort=v02.map(id=>[id,enemyProfiles[id]] as const);
+    expect(cohort.filter(([,x])=>x.kind==='normal')).toHaveLength(15);
+    expect(cohort.filter(([,x])=>x.kind==='boss')).toHaveLength(5);
+    expect(new Set(cohort.map(([,x])=>x.hint)).size).toBe(20);
+    const normalProfiles=cohort.filter(([,config])=>config.kind==='normal');
     const first=normalProfiles.map(([id])=>initial(id as ExpandedEnemyId));
     expect(first.every(l=>typeof l.at==='number'&&l.tacticTrace?.some(x=>x.startsWith('採用：')))).toBe(true);
     expect(new Set(first.map(x=>x.detail)).size).toBeGreaterThanOrEqual(13);

@@ -60,7 +60,7 @@ items.update({'meadow-herb':'草甸藥草','willow-resin':'柳脂','ruins-sigil'
 nodes = {'mine-entry':['mine.n01'],'mine-b1':['mine.n02','mine.n03'],'mine-b2':['mine.n04','mine.n06','mine.n08'],
 'mine-b3':['mine.n05','mine.n07'],'mine-b4':['mine.n10','mine.n11','mine.n12'],
 'lift-broken':['mine.n09'],'lift-repaired':['mine.n09']}
-nodes.update({r:[f'{r}.n{i:02d}' for i in range(1,8)] for r in ('meadow','willow','ruins','ferry','ridge')})
+nodes.update({r:[f'{r}.n{i:02d}' for i in range(1,8)] for r in ('meadow','willow','ruins','ferry','ridge','orchard','quarry','marsh','observatory')})
 defaults = {'brand':['標題','首頁'], 'locations':['城鎮','遠征','地圖','結算'],
 'portraits':['招募','名冊','隊形','日誌'], 'monsters':['圖鑑','已遭遇摘要'],
 'items':['物品','交易','結算'], 'abilities':['人物','戰術','整備'], 'ui':['UI 狀態與導航']}
@@ -82,6 +82,41 @@ atlas.update({
  **dict.fromkeys('gale-cut river-mend stone-aegis piercing-lunge'.split(),'abilities-v2'),
 })
 alt.update({'abilities/gale-cut':'疾風切','abilities/river-mend':'溪泉療癒','abilities/stone-aegis':'岩脊結界','abilities/piercing-lunge':'穿刺突步'})
+alt.update({
+ 'locations/ambermill':'夕陽照著琥珀磨坊鎮的水車、木屋與石橋',
+ 'locations/cloudwatch':'雲海邊的望雲關，山城有石階與藍灰色瞭望塔',
+ 'locations/orchard':'枝椏低垂、滿載金蘋果的向陽果園',
+ 'locations/quarry':'回音採石場的露天石階、岩壁、舊吊具和礦車',
+ 'locations/marsh':'月光倒映在月鏡濕地的淺水與棧道',
+ 'locations/observatory':'高山上風蝕的古圓頂、星儀和藍紫夜空',
+})
+portrait.update({'recruit-sela':'薩菈','recruit-ald':'奧德','recruit-neri':'奈莉','recruit-ves':'維絲'})
+items.update({
+ 'plain-sword':'單手劍','wood-spear':'木槍','practice-bow':'練習弓','wicker-shield':'柳編盾',
+ 'padded-vest':'粗布背心','thread-charm':'編繩護符','tempered-sword':'淬鍊長劍',
+ 'iron-lance':'鐵脊長槍','wind-bow':'高風長弓','iron-shield':'鐵面盾',
+ 'layered-coat':'疊甲護衣','amber-amulet':'琥珀護符',
+})
+atlas.update({
+ **dict.fromkeys('ambermill cloudwatch'.split(),'towns-v3'),
+ **dict.fromkeys('orchard quarry'.split(),'regions-v3a'),
+ **dict.fromkeys('marsh observatory'.split(),'regions-v3b'),
+ **dict.fromkeys('recruit-sela recruit-ald recruit-neri recruit-ves'.split(),'recruits-v3'),
+ **dict.fromkeys('plain-sword wood-spear practice-bow wicker-shield padded-vest thread-charm'.split(),'gear-v3-early'),
+ **dict.fromkeys('tempered-sword iron-lance wind-bow iron-shield layered-coat amber-amulet'.split(),'gear-v3-late'),
+})
+alt.update({
+ 'monsters/orchard-bee':'果園蜂','monsters/windfall-mimic':'落果擬態怪','monsters/hedge-jay':'籬間松鴉','monsters/graftkeeper':'接枝守護者',
+ 'monsters/slate-crab':'板岩蟹','monsters/echo-bat':'回音蝠','monsters/scree-crawler':'岩屑爬獸','monsters/quarry-colossus':'裂岩巨像',
+ 'monsters/mirror-frog':'鏡水蛙','monsters/bog-wisp':'沼霧靈','monsters/reed-weaver':'蘆編蟲','monsters/moonback':'月紋巨龜',
+ 'monsters/star-moth':'星斑蛾','monsters/lens-sentry':'透鏡哨衛','monsters/dusk-wisp':'暮色靈','monsters/orrery-keeper':'星軌守衛',
+})
+atlas.update({
+ **dict.fromkeys('orchard-bee windfall-mimic hedge-jay graftkeeper slate-crab echo-bat scree-crawler quarry-colossus'.split(),'beasts-v3a'),
+ **dict.fromkeys('mirror-frog bog-wisp reed-weaver moonback star-moth lens-sentry dusk-wisp orrery-keeper'.split(),'beasts-v3b'),
+})
+items.update({'amber-apple':'琥珀蘋果','echo-slate':'回音板岩','moon-reed':'月光蘆葦','star-fragment':'墜星碎片'})
+atlas.update(dict.fromkeys('amber-apple echo-slate moon-reed star-fragment'.split(),'loot-v3'))
 rows = []
 for f in sorted(root.glob('*/*')):
  if not f.is_file() or f.suffix not in {'.webp','.svg','.png'}:
@@ -123,7 +158,7 @@ for f in sorted(root.glob('*/*')):
  'fallback':'art/brand/compass.svg' if group != 'brand' else None, 'usedOn':defaults[group]}
  rows.append(row)
 assert len(rows)==len({r['assetId'] for r in rows})
-manifest={'version':'v2','assetRoot':'public','sourceSpec':'BRC-GDD-v0.6.1-PROTOTYPE-MASTER','assets':rows}
+manifest={'version':'v3','assetRoot':'public','sourceSpec':'BRC-GDD-v0.6.1-PROTOTYPE-MASTER','assets':rows}
 text=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'
 (base/'docs'/'art-manifest.json').write_text(text,encoding='utf-8')
 (root/'asset-manifest.json').write_text(text,encoding='utf-8')
@@ -149,6 +184,27 @@ if __import__('sys').argv[1:] == ['--verify-v2']:
   if a['mime']=='image/webp':
    assert (base/'art-source'/f"{atlas[a['assetId'].split('.',1)[1]]}.webp").is_file(), a
  assert len({current[f'locations.{slug}']['sha256'] for slug in required['locations'].split()})==8
- covered={n for row in rows if isinstance(row['contentId'],list) for n in row['contentId']}
+ covered={n for row in rows if isinstance(row['contentId'],list) for n in row['contentId'] if n.split('.')[0] not in {'orchard','quarry','marsh','observatory'}}
  assert len(covered)==47, covered
  print(f'v0.2 coverage: {len(expected)}/{len(expected)} required IDs, 8 distinct new location files, {len(covered)} node references.')
+
+if __import__('sys').argv[1:] == ['--verify-v3']:
+ required = {
+  'locations':'ambermill cloudwatch orchard quarry marsh observatory',
+  'portraits':'recruit-sela recruit-ald recruit-neri recruit-ves',
+  'items':'plain-sword wood-spear practice-bow wicker-shield padded-vest thread-charm tempered-sword iron-lance wind-bow iron-shield layered-coat amber-amulet amber-apple echo-slate moon-reed star-fragment',
+  'monsters':'orchard-bee windfall-mimic hedge-jay graftkeeper slate-crab echo-bat scree-crawler quarry-colossus mirror-frog bog-wisp reed-weaver moonback star-moth lens-sentry dusk-wisp orrery-keeper',
+ }
+ expected={f'{category}.{slug}' for category,names in required.items() for slug in names.split()}
+ current={i['assetId']:i for i in rows}
+ assert not (expected-current.keys()), f'Missing v0.3 IDs: {sorted(expected-current.keys())}'
+ for key in expected:
+  a=current[key]
+  assert (base/'public'/a['path']).is_file()
+  assert (base/'art-source'/f"{atlas[key.split('.',1)[1]]}.webp").is_file(),a
+ assert len({current[key]['sha256'] for key in expected})==len(expected)
+ print(f'v0.3 coverage: {len(expected)}/{len(expected)} distinct IDs with separately decoded assets.')
+
+ covered={n for row in rows if isinstance(row['contentId'],list) for n in row['contentId']}
+ assert len(covered)==75, covered
+ print('v0.3 layout coverage: 75/75 map node art references including 28 new nodes.')

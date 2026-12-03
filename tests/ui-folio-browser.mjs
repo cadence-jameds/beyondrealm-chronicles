@@ -147,7 +147,7 @@ try{
   await capture('08-test-clock-journal-1280');
   const detail=page.locator('.br-log details').first();
   if(await detail.count()){
-   await detail.locator('summary').click();
+   await detail.locator(':scope > summary').click();
    await capture('08-test-clock-action-detail-1280');
    await page.setViewportSize({width:390,height:844});
    await capture('08-test-clock-action-detail-390');

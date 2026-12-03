@@ -24,3 +24,11 @@ Beyondrealm Chronicles（異界遠征錄）v0.1.0-prototype。來源各為獨立
 - recruits-v2、npcs-v2：八名新傭兵及六名城鎮居民，角色一對一對照；非戰鬥棋子。
 - region-items：五區採集／首領物品資產，個別裁切及透明 WebP。
 - gear-v2 及 abilities-v2：荊木長槍、河灣長弓、銅緣護盾、霜絨護衣、守門人吊墜與 4 張可學新技能圖。
+
+## v0.3 區域與城鎮擴充
+- towns-v3：琥珀磨坊鎮和望雲關；各自具有獨立建築、氣候與地標。
+- regions-v3a 和 regions-v3b：四個新探索地區的圖（果園、露天採石場、濕地、星臺）。
+- recruits-v3：薩菈、奧德、奈莉、維絲四名新成員。固定時只使用同一肖像。
+- gear-v3-early / gear-v3-late：12 件實際新增的裝備，各自有單獨透明圖示。
+- beasts-v3a / beasts-v3b：四座新探索區的普通怪物與首領圖鑑，16 張；遊戲仍無敵方即時棋子。
+- loot-v3：四區的正式原型地區材料，各有一致的透明插畫。

@@ -24,7 +24,7 @@ function run(input:PlanInput,ctx:ExpeditionContext={}){
   }
   return {state:s,facts: facts as WorldFacts,effects:captured};
 }
-describe('v0.2 G04 regions and time estimates',()=>{
+describe('G04 regions and time estimates',()=>{
  for(const graph of REGIONS.filter(r=>r.id!=='mine')){
   it(`traverses ${graph.id} branches, legitimate objective and bounded guardian chain`,()=>{
     const variant=testPlan(graph.id);
@@ -53,7 +53,7 @@ describe('v0.2 G04 regions and time estimates',()=>{
     expect(peaceful.effects.filter(e=>e.type==='SETTLE')).toHaveLength(1);
   });
  }
- it('uses five physically distinct non-mine topologies and routes every depth/branch',()=>{
+ it('uses physically distinct non-mine topologies and routes every depth/branch',()=>{
    const areas=REGIONS.filter(x=>x.id!=='mine'), signatures=new Set<string>();
    for(const r of areas){
      signatures.add(r.edges.map(e=>[e.a.slice(-3),e.b.slice(-3)].join(':')).sort().join('|'));

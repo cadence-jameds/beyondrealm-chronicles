@@ -8,7 +8,7 @@ import {regionGraph} from '../expedition';
 import type {BattleState,Character} from '../rules';
 const OLD_SCHEMA='record-v1-prototype', SCHEMA='record-v2-prototype';
 const baseWorldFields=['saveId','seed','portraits','formation','tactic','stock','stockVersion','offers','facts','evidence'];
-const optionalWorldFields=['townId','residences','journey','tacticConfig','memories'];
+const optionalWorldFields=['townId','residences','journey','tacticConfig','memories','starterKit','reportExpedition'];
 const fail=(why:string):never=>{throw new StorageFault('INVALID_PROTOTYPE_CHECKPOINT',why);};
 const versionPins={rulesetVersion:VERSION_RULE,contentVersion:NEW_CONTENT,rngVersion:'xoshiro128ss-v1',canonicalStateHashVersion:'canonical-state-v1',saveSchemaVersion:SCHEMA};
 const row=<K extends StoreName>(s:Snapshot,k:K,saveId:string,kind:string,id:string,value:unknown)=>{
@@ -93,6 +93,7 @@ export const contract:PrototypeContract={
   if(!Number.isSafeInteger(t.trustedWallUtcMs)||!Number.isSafeInteger(t.nextCommandSequence)||!Number.isSafeInteger(t.nextControlSequence))fail('時鐘狀態非法');
   if(g.archive.length>20||s.activeExpedition.length>2||s.rngStreams.length!==(g.battle?1:0)||s.chronicleIndex.length>1)fail('遠征唯一性或日誌保留錯誤');
   validateGame(g);
+  if(g.starterKit!==undefined&&g.starterKit!==true||g.reportExpedition!==undefined&&g.reportExpedition!==g.active?.plan.expeditionId)fail('原型內容標記不符');
   const ids=new Set<string>(), ordinals=new Set<string>();
   for(const e of t.pendingEvents){
    const def=registry.events[e.eventType];

@@ -45,7 +45,22 @@ export const equipment: Readonly<Record<string,EquipmentDefinition>> = {
   'river-bow':{name:'河灣長弓',slots:['HAND_MAIN','HAND_OFF'],weightGrams:1250,min:{DEX:11},weapon:{domain:'weapon:bow',range:'RANGED',dmg:15,durationMs:2550,accuracyPPM:45_000}},
   'bronze-shield':{name:'銅緣護盾',slots:['HAND_OFF'],weightGrams:2250,min:{VIT:11},armor:15,shield:{qualityPPM:30_000,blocksMagic:false}},
   'frost-coat':{name:'霜絨護衣',slots:['BODY'],weightGrams:1750,min:{VIT:11},armor:14,mdef:12},
-  'warden-charm':{name:'守門人吊墜',slots:['ACCESSORY'],weightGrams:160,mdef:9}
+  'warden-charm':{name:'守門人吊墜',slots:['ACCESSORY'],weightGrams:160,mdef:9},
+  // v0.3 additive progression; prices, loot sources and availability belong to town/region content.
+  // Starter pieces have no stat gates. Their existing domains/geometry behave exactly like later gear.
+  'plain-sword':{name:'單手劍',slots:['HAND_MAIN'],weightGrams:750,weapon:{domain:'weapon:sword_1h',range:'MELEE_ADJACENT',dmg:8,durationMs:1650}},
+  'wood-spear':{name:'木槍',slots:['HAND_MAIN','HAND_OFF'],weightGrams:1100,weapon:{domain:'weapon:spear',range:'MELEE_REACH',dmg:10,durationMs:2100}},
+  'practice-bow':{name:'練習弓',slots:['HAND_MAIN','HAND_OFF'],weightGrams:650,weapon:{domain:'weapon:bow',range:'RANGED',dmg:7,durationMs:2300}},
+  'wicker-shield':{name:'柳編盾',slots:['HAND_OFF'],weightGrams:850,armor:4,shield:{qualityPPM:0,blocksMagic:false}},
+  'padded-vest':{name:'粗布背心',slots:['BODY'],weightGrams:900,armor:5,mdef:1},
+  'thread-charm':{name:'編繩護符',slots:['ACCESSORY'],weightGrams:70,mdef:3},
+  // Later pieces remain horizontal loadout choices: shield-compatible sword, reach, ranged, or protection.
+  'tempered-sword':{name:'淬鍊長劍',slots:['HAND_MAIN'],weightGrams:1550,min:{STR:14},weapon:{domain:'weapon:sword_1h',range:'MELEE_ADJACENT',dmg:20,durationMs:2050}},
+  'iron-lance':{name:'鐵脊長槍',slots:['HAND_MAIN','HAND_OFF'],weightGrams:2900,min:{STR:15},weapon:{domain:'weapon:spear',range:'MELEE_REACH',dmg:26,durationMs:2750}},
+  'wind-bow':{name:'高風長弓',slots:['HAND_MAIN','HAND_OFF'],weightGrams:1500,min:{DEX:14},weapon:{domain:'weapon:bow',range:'RANGED',dmg:21,durationMs:2800,accuracyPPM:60_000}},
+  'iron-shield':{name:'鐵面盾',slots:['HAND_OFF'],weightGrams:2900,min:{VIT:14},armor:21,shield:{qualityPPM:45_000,blocksMagic:false}},
+  'layered-coat':{name:'疊甲護衣',slots:['BODY'],weightGrams:2400,min:{VIT:14},armor:20,mdef:14},
+  'amber-amulet':{name:'琥珀護符',slots:['ACCESSORY'],weightGrams:200,min:{WIS:14},mdef:14}
 };
 export const fists:WeaponDefinition={domain:'weapon:unarmed',range:'MELEE_ADJACENT',dmg:5,durationMs:1500};
 export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;areaShape?:'COLUMN';weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string};
