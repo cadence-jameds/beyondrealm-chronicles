@@ -1,0 +1,45 @@
+name: Publish approved v0.5.0 trial
+on:
+  push:
+    branches: [dev/prototype]
+    paths: ['.github/workflows/pages-v050.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: beyondrealm-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/dev/prototype'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 875d8620a1813664cbebd2966d0097144cee116c
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          GAME_COMMIT: 875d8620a1813664cbebd2966d0097144cee116c
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Publish only the playable build
+        id: publish
+        uses: actions/deploy-pages@v4
