@@ -63,12 +63,9 @@ try{
  assert(sawActive,'no real active combat found by committed event state');
  await nav('journal');await p.locator('.br-story-card.is-active').first().waitFor();
  assert.equal(await p.locator('.br-story-card.is-active').getByText('交戰中',{exact:true}).count(),1);
- for(let i=0;i<5;i++){
-  const s=await state();if(!s.active)break;await advance(Math.min(...s.ready));
-  if(await p.locator('.br-story-card.is-active .br-beat-flow li').count())break;
- }
  const live=p.locator('.br-story-card.is-active').first();
- await live.locator('.br-recap-title').scrollIntoViewIfNeeded();await shot('01-live-390');
+ await live.locator('.br-recap-title').evaluate(el=>el.scrollIntoView({block:'center'}));
+ await shot('01-live-390');
  await advance(110*60*1000);
  await p.getByRole('heading',{name:'遠征結算',exact:true}).waitFor();await nav('journal');
  await p.getByLabel('篩選日誌').selectOption('battle');
