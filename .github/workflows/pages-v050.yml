@@ -1,4 +1,4 @@
-name: Publish approved v0.5.0 trial
+name: Publish approved v0.5.1 trial
 on:
   push:
     branches: [dev/prototype]
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 875d8620a1813664cbebd2966d0097144cee116c
+          ref: aadb636ec32bb5b505831e0e53eced841180ef16
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -28,7 +28,7 @@ jobs:
       - run: npm test
       - run: npm run build
         env:
-          GAME_COMMIT: 875d8620a1813664cbebd2966d0097144cee116c
+          GAME_COMMIT: aadb636ec32bb5b505831e0e53eced841180ef16
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
