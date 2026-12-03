@@ -5,3 +5,9 @@
 - `python3 docs/art-manifest.py` 驗證全部點陣可解碼、SVG XML/尺寸可讀、透明物件確有 Alpha；manifest 記錄尺寸、大小、SHA-256、創作與使用來源。
 - `python3 docs/art-manifest.contact.py` 用 FFmpeg librsvg 與 Pillow 實際渲染全部資產為接觸表，人工檢視素材風格、裁切與輪廓。這個接觸表不是遊戲 UI 截圖，也不證明全部頁面已正確載入。
 - 本機命令列 Chromium 的執行包缺少底層二進位；本工作未把命令列嘗試記為瀏覽器通過，G14 實機整合由主原型測試另行驗證。
+
+## v0.2.0 水彩手札擴充
+- 新增 59 項：8 張獨立場景（包含無字世界地圖）、14 張新角色、20 種新怪物、10 件裝備或地區物品、4 個新技能與 3 個手札向量裝飾。
+- 菜單、地名、路線與解鎖標記皆不畫在底圖上；原型以實際節點與路網資料呈現。5 個新地區各有獨立景圖；區內七節點可共用當地環境插畫，不冒稱 35 張獨立場景。
+- `python3 docs/art-manifest.py --verify-v2` 為全套素材覆蓋檢查；新增 56 張 WebP 的素材源頭涵蓋同目錄記錄的母圖、對應內容和授權。用 `python3 art-source/build-assets.py` 重建各張 runtime WebP。
+- `docs/art-manifest.contact.webp` 是以真正 runtime 素材渲染的對照表，不是遊戲頁面。主原型功能/實機 UI 驗收與素材檢查分離。

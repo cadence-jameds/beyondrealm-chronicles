@@ -197,23 +197,31 @@ export function fixtureGuard(snap:Snapshot,prior:Snapshot|undefined):void {
 
 /** Protect permanent prototype rows even if the UI projects only a subset of them. */
 export function prototypeTransition(next:Snapshot,prior:Snapshot):void{
+  const oldSchema=prior.manifest[0]!.data.saveSchemaVersion, newSchema=next.manifest[0]!.data.saveSchemaVersion;
+  const upgrading=oldSchema==='record-v1-prototype'&&newSchema==='record-v2-prototype';
+  if(oldSchema!==newSchema&&!upgrading)
+    throw new StorageFault('SCHEMA_UPGRADE_NOT_SUPPORTED','Unregistered in-place schema upgrade');
   validateClock(prior.manifest[0]!.data,next.manifest[0]!.data);
+  const equivalent=(now:unknown,old:unknown) => {
+    if(!upgrading||!object(now)||!object(old))return same(now,old);
+    return same({...now,recordSchemaVersion:old.recordSchemaVersion},old);
+  };
   for(const [store,kinds] of [['receipts',['prototype-receipt','prototype-terminal']],['commands',['prototype-audit']]] as const)
     for(const old of prior[store].filter(r=>kinds.some(k=>k===r.recordKind)))
-      check(next[store].some(r=>same(r,old)),'PERMANENT_EVIDENCE_LOSS',old.recordId);
+      check(next[store].some(r=>equivalent(r,old)),'PERMANENT_EVIDENCE_LOSS',old.recordId);
 
   const pendingNext=new Map(next.pendingEvents.map(r=>[r.recordId,r]));
   const terminalNext=new Map(next.receipts.filter(r=>r.recordKind==='prototype-terminal').map(r=>[r.recordId,r]));
   for(const row of prior.pendingEvents.filter(r=>r.recordKind==='prototype-event')){
     const current=pendingNext.get(row.recordId), terminal=terminalNext.get(row.recordId);
-    check(current?same(current,row):terminal&&field(terminal.data.value,'envelopeHash')===hashTagged('ISEKAI-EVENT-ENVELOPE-V1',row.data.value),'EVENT_ID_COLLISION',row.recordId);
+    check(current?equivalent(current,row):terminal&&field(terminal.data.value,'envelopeHash')===hashTagged('ISEKAI-EVENT-ENVELOPE-V1',row.data.value),'EVENT_ID_COLLISION',row.recordId);
   }
   const commandNext=new Map(next.commands.map(r=>[r.recordId,r]));
   for(const old of prior.commands.filter(r=>r.recordKind==='prototype-command')){
     const current=commandNext.get(old.recordId), data=m(old.data.value);
     check(current,'COMMAND_ORDER_VIOLATION',old.recordId);
     if(!current)continue;
-    if(!isPending(data.status))check(same(current,old),'COMMAND_ORDER_VIOLATION',old.recordId);
+    if(!isPending(data.status))check(equivalent(current,old),'COMMAND_ORDER_VIOLATION',old.recordId);
     else {
       const now=m(current.data.value);
       for(const key of ['commandSequence','requestHash','receivedWallUtcMs']) check(now[key]===data[key],'COMMAND_ORDER_VIOLATION',old.recordId);

@@ -1,22 +1,18 @@
 import { assertMachineId, entityId } from '../kernel/canonical';
 import { deriveRng, sampleRange } from '../kernel/rng';
-import { BOSS, EDGES, ENTRY, LIFT, MAP_VERSION, MINUTE, OUTDOOR_EDGE_MS, findEdge, getNode, outboundNodes, pathCost, pathToEntry } from './map';
+import { EDGES, ENTRY, LIFT, MINUTE, OUTDOOR_EDGE_MS } from './map';
+import {graphEdge, graphNode, graphOutbound, graphPathCost, graphPathToEntry, regionGraph} from './regions';
+import {estimateExpedition} from './estimate';
+import {EXPEDITION_TUNING as T} from './tuning';
 import { RULES_VERSION } from '../rules/catalog';
 import type { Encounter, EndReason, Expedition, ExpeditionContext, ExpeditionEffect, ExpeditionPlan, FactId, MonsterId, NodeId, Phase, PlanInput, Segment, Settlement, Transition, Visit, WorldFacts } from './types';
 
 export * from './types';
 export * from './map';
+export * from './regions';
+export * from './estimate';
 
-export const EXPEDITION_TUNING = Object.freeze({
-  version:'prototype-v1', earliestDepartureMs:1_000, rationIntervalMs:36*MINUTE,
-  ordinaryEncounterPercentByDepth: [0,44,62,73,85] as const,
-  safeRestMs:4*MINUTE, potionUseMs:90_000, potionHpTriggerPercent:60, maxPotionUses:3, disengageMs:MINUTE, rescueMs:2*MINUTE,
-  protectedMusterMs:12*MINUTE, settleMs:1000,
-  liftToolRepairMs:3*MINUTE, liftAssistedRepairMs:6*MINUTE, liftInspectMs:2*MINUTE,
-  clearToolsMs:2*MINUTE, clearHandsMs:4*MINUTE,
-  defaultMaxExpeditionMs:8*60*MINUTE,
-});
-const T=EXPEDITION_TUNING;
+export { EXPEDITION_TUNING } from './tuning';
 
 function time(n:number):number {
   if(!Number.isSafeInteger(n)||n<0) throw new Error('INVALID_EXPEDITION_TIME');
@@ -39,31 +35,45 @@ export function makePlan(input:PlanInput,facts:WorldFacts={}):ExpeditionPlan {
   assertMachineId(input.saveId??'prototype');
   if(!/^[a-f0-9]{64}$/.test(input.worldSeed)) throw new Error('INVALID_WORLD_SEED');
   time(input.departureSimMs);
-  if(![1,2,3,4].includes(input.targetDepth)) throw new Error('INVALID_TARGET_DEPTH');
+  const region=regionGraph(input.regionId??'mine');
+  if(![1,2,3,4].includes(input.targetDepth) || input.targetDepth>region.maxDepth) throw new Error('INVALID_TARGET_DEPTH');
   checkChoice(input.routePreference,['LEFT','MIDDLE','RIGHT'],'INVALID_ROUTE_PREFERENCE');
   const p=input.explorationPurpose??'EXPLORE', policy=input.explorationPolicy??'STANDARD', cargo=input.cargoPolicy??'KEEP_ALL_IF_FITS';
   checkChoice(p,['RESOURCE','EXPLORE','CHALLENGE'],'INVALID_EXPEDITION_PURPOSE');
   checkChoice(policy,['BREAKTHROUGH','STANDARD','THOROUGH'],'INVALID_EXPLORATION_POLICY');
   checkChoice(cargo,['KEEP_ALL_IF_FITS','PRIORITIZE_VALUABLE','PRIORITIZE_MISSION','RETURN_WHEN_FULL'],'INVALID_CARGO_POLICY');
-  if(p==='CHALLENGE' && input.targetDepth!==4) throw new Error('CHALLENGE_REQUIRES_B4');
-  if(p==='CHALLENGE' && facts.BossFirstDefeated===true) throw new Error('BOSS_ALREADY_DEFEATED');
+  if(p==='CHALLENGE' && input.targetDepth!==region.maxDepth) throw new Error(region.id==='mine'?'CHALLENGE_REQUIRES_B4':'CHALLENGE_REQUIRES_FINAL_DEPTH');
+  if(p==='CHALLENGE' && facts[region.guardianFactId]===true) throw new Error('BOSS_ALREADY_DEFEATED');
   if(input.partyCharacterIds.length<1||input.partyCharacterIds.length>5||new Set(input.partyCharacterIds).size!==input.partyCharacterIds.length||!input.partyCharacterIds.includes(input.protagonistId)) throw new Error('INVALID_EXPEDITION_PARTY');
   const formation=input.formationSnapshot??input.partyCharacterIds.map((characterId,index)=>({characterId,row:Math.floor(index/3),column:index%3}));
   if(formation.length!==input.partyCharacterIds.length||new Set(formation.map(c=>c.characterId)).size!==formation.length||new Set(formation.map(c=>`${c.row},${c.column}`)).size!==formation.length||formation.some(c=>!input.partyCharacterIds.includes(c.characterId)||![0,1,2].includes(c.row)||![0,1,2].includes(c.column))) throw new Error('INVALID_EXPEDITION_FORMATION');
   const useShortcut=input.useShortcut??false;
-  if(useShortcut && (facts.ElevatorRepaired!==true||input.targetDepth<3)) throw new Error('ELEVATOR_NOT_AVAILABLE');
+  if(useShortcut && (region.id!=='mine'||facts.ElevatorRepaired!==true||input.targetDepth<3)) throw new Error('ELEVATOR_NOT_AVAILABLE');
   const retreatAtHpPercent=input.retreatAtHpPercent??25;
   if(!Number.isInteger(retreatAtHpPercent)||retreatAtHpPercent<0||retreatAtHpPercent>100) throw new Error('INVALID_HP_THRESHOLD');
   const maxExpeditionMs=time(input.maxExpeditionMs??T.defaultMaxExpeditionMs);
-  if(maxExpeditionMs<=OUTDOOR_EDGE_MS*2) throw new Error('INVALID_EXPEDITION_BUDGET');
-  const route=outboundNodes(input.targetDepth,input.routePreference,useShortcut);
-  const travel=pathCost(route,useShortcut)+OUTDOOR_EDGE_MS;
-  const planningBoundary=travel+pathCost(pathToEntry(route.at(-1)!,route,useShortcut)!,useShortcut)+OUTDOOR_EDGE_MS+route.reduce((n,id)=>n+getNode(id).exploreMs,0);
-  return {...input, saveId:input.saveId??'prototype', partyCharacterIds:[...input.partyCharacterIds],
+  const transit=time(input.transitMs??OUTDOOR_EDGE_MS);
+  if(transit<=0 || maxExpeditionMs<=transit*2) throw new Error('INVALID_EXPEDITION_BUDGET');
+  if(input.originTownId!==undefined) assertMachineId(input.originTownId);
+  if(input.worldRoute!==undefined){
+    if(input.worldRoute.length<1 || input.worldRoute.length>64 || new Set(input.worldRoute).size!==input.worldRoute.length) throw new Error('INVALID_EXPEDITION_WORLD_ROUTE');
+    for(const place of input.worldRoute) assertMachineId(place);
+  }
+  if(input.worldLegs!==undefined){
+    const world=input.worldRoute;
+    if(!world||world[0]!==input.originTownId||world.at(-1)!==region.id||input.worldLegs.length!==world.length-1||
+      input.worldLegs.some((leg,i)=>leg.from!==world[i]||leg.to!==world[i+1]||!Number.isSafeInteger(leg.ms)||leg.ms<=0)||
+      input.worldLegs.reduce((sum,leg)=>sum+leg.ms,0)!==transit) throw new Error('INVALID_EXPEDITION_WORLD_TRANSIT');
+  }
+  const route=graphOutbound(region.id,input.targetDepth,input.routePreference,p,useShortcut);
+  const travel=estimateExpedition({...input,explorationPurpose:p,useShortcut},facts);
+  // Legacy estimatedTravelMs omits the preparation and settlement ticks. Its persisted bytes stay intact.
+  const planningBoundary=travel.outboundMs+travel.routeMs+travel.exploreMs+travel.returnMs;
+  return {...input,...(input.worldRoute?{worldRoute:[...input.worldRoute]}:{}),...(input.worldLegs?{worldLegs:input.worldLegs.map(leg=>({...leg}))}:{}), saveId:input.saveId??'prototype', partyCharacterIds:[...input.partyCharacterIds],
     formationSnapshot:formation.map(c=>({...c})), loadoutSnapshot:copyLists(input.loadoutSnapshot), tacticSnapshot:copyLists(input.tacticSnapshot),
     explorationPurpose:p,explorationPolicy:policy,cargoPolicy:cargo,useShortcut,supplyManifestIds:[...input.supplyManifestIds??[]],
-    retreatAtHpPercent,maxExpeditionMs,dungeonId:'mine', objectiveId:p==='CHALLENGE'?'mine:defeat-queen':`mine:${p.toLowerCase()}:b${input.targetDepth}`,
-    outboundNodes:route,estimatedTravelMs:planningBoundary,rulesetVersion:RULES_VERSION,contentVersion:MAP_VERSION,
+    retreatAtHpPercent,maxExpeditionMs,dungeonId:region.id, objectiveId:p==='CHALLENGE'?`${region.id}:defeat-${region.guardian}`:`${region.id}:${p.toLowerCase()}:b${input.targetDepth}`,
+    outboundNodes:route,estimatedTravelMs:planningBoundary,rulesetVersion:RULES_VERSION,contentVersion:region.contentVersion,
     rngVersion:'xoshiro128ss-v1',eventSchemaVersion:1,proficiencyTableVersion:'prototype-proficiency-v1'};
 }
 function copyLists(input:Readonly<Record<string,readonly string[]>>|undefined):Readonly<Record<string,readonly string[]>> {
@@ -107,14 +117,15 @@ export function depart(plan:ExpeditionPlan):Expedition {
     cargoItemIds:[],latestDueOrdinal:0,transitionOrdinal:0,logOrdinal:0,restCount:0,potionUses:0,restMode:null,lastRationAt:plan.departureSimMs};
 }
 function move(s:Expedition,e:ExpeditionEffect[],from:Segment['from'],to:Segment['to'],returning:boolean,lift:boolean){
-  const edge=from!=='town'&&to!=='town'?findEdge(from,to,lift):null;
+  const graph=regionGraph(s.plan.dungeonId);
+  const edge=from!=='town'&&to!=='town'?graphEdge(from,to,lift):null;
   if(from!=='town'&&to!=='town'&&!edge) throw new Error('INVALID_MINE_EDGE');
-  if((from==='town'&&to!==ENTRY)||(to==='town'&&from!==ENTRY)) throw new Error('INVALID_OUTDOOR_EDGE');
-  const timeMs=edge?.moveTimeMs??OUTDOOR_EDGE_MS;
+  if((from==='town'&&to!==graph.entry)||(to==='town'&&from!==graph.entry)) throw new Error('INVALID_OUTDOOR_EDGE');
+  const timeMs=edge?.moveTimeMs??s.plan.transitMs??OUTDOOR_EDGE_MS;
   schedule(s,returning?'RETURNING':'TRAVELING',timeMs);
-  s.currentEdgeId=edge?.id??'mine.edge:town:n01';
+  s.currentEdgeId=edge?.id??`${graph.id}.edge:town:n01`;
   s.segment={edgeId:s.currentEdgeId,from,to,startedAt:s.at,dueAt:s.nextDueMs!};
-  log(e,s,'travel',`${returning?'返城途中':'前往'}：${to==='town'?'城鎮':getNode(to).name}`);
+  log(e,s,'travel',`${returning?'返城途中':'前往'}：${to==='town'?'城鎮':graphNode(to).name}`);
 }
 function progressAt(s:Expedition,now:number){
   if(s.status!=='EXPLORING'||!s.visit||s.nextDueMs===null) return;
@@ -124,19 +135,21 @@ function progressAt(s:Expedition,now:number){
   s.remainingNodeExploreMs=Math.max(0,s.visit.durationMs-s.visit.elapsedMs);
 }
 function planVisit(s:Expedition,nodeId:NodeId,ctx:ExpeditionContext):Visit{
-  const node=getNode(nodeId), isBoss=nodeId===BOSS&&!has(ctx,'BossFirstDefeated');
+  const graph=regionGraph(s.plan.dungeonId),legacy=graph.id==='mine';
+  const node=graphNode(nodeId), isBoss=nodeId===graph.guardianNodeId&&!has(ctx,graph.guardianFactId);
   const id=entityId(s.plan.saveId,'node-visit',[s.plan.expeditionId,++s.visitCount,nodeId]);
   const encounterOrdinal=1;
   const occurrenceId=entityId(s.plan.saveId,'encounter',[id,encounterOrdinal]);
-  const rng=deriveRng(s.plan.worldSeed,'expedition-explore',occurrenceId,'mine-hazard');
+  const rng=deriveRng(s.plan.worldSeed,'expedition-explore',occurrenceId,`${graph.id}-hazard`);
   const initial=[...rng.state];
-  const canBattle=nodeId!==ENTRY&&nodeId!==BOSS;
-  const p=(T.ordinaryEncounterPercentByDepth[node.depth]??0)+(s.plan.explorationPolicy==='BREAKTHROUGH'?-10:s.plan.explorationPolicy==='THOROUGH'?10:0);
-  const happens=canBattle && (sampleRange(rng,100)<p||nodeId==='mine.n02');
+  const canBattle=nodeId!==graph.entry&&nodeId!==graph.guardianNodeId;
+  const p=(legacy ? (T.ordinaryEncounterPercentByDepth[node.depth]??0) : graph.hazardPercent+12*(node.depth-1))+(s.plan.explorationPolicy==='BREAKTHROUGH'?-10:s.plan.explorationPolicy==='THOROUGH'?10:0);
+  const happens=canBattle && (sampleRange(rng,100)<p||nodeId===`${graph.id}.n02`);
   let encounter:Encounter|null=null;
   if(isBoss||happens){
-    const monster:MonsterId=isBoss?'queen':(nodeId==='mine.n08'||nodeId==='mine.n11')?'bat':node.depth>=3?'beetle':'rat';
-    const count=isBoss ? 1 : (node.depth===1?1:2)+sampleRange(rng,node.depth===1?2:3);
+    const monster:MonsterId=isBoss?graph.guardian:legacy?((nodeId==='mine.n08'||nodeId==='mine.n11')?'bat':node.depth>=3?'beetle':'rat'):
+      node.branch==='LEFT'?graph.ordinary[0]:node.branch==='MIDDLE'?graph.ordinary[1]:node.branch==='RIGHT'?graph.ordinary[2]:graph.ordinary[sampleRange(rng,3) as 0|1|2];
+    const count=isBoss ? 1 : legacy ? (node.depth===1?1:2)+sampleRange(rng,node.depth===1?2:3) : (node.depth<=2?1:2)+sampleRange(rng,2);
     // Store the exact planned exploration work anchor, not a per-frame roll.
     const plannedExploreMs=Math.max(1000, Math.floor(node.exploreMs*(isBoss?68:25+sampleRange(rng,36))/100));
     encounter={id:occurrenceId,nodeId,nodeVisitId:id,ordinal:encounterOrdinal,monster,count,isBoss,seed:sampleRange(deriveRng(s.plan.worldSeed,'combat',occurrenceId,'battle-seed'),0x100000000),plannedExploreMs};
@@ -144,7 +157,7 @@ function planVisit(s:Expedition,nodeId:NodeId,ctx:ExpeditionContext):Visit{
   return {id,nodeId,elapsedMs:0,durationMs:node.exploreMs,encounterOrdinal:encounter?encounterOrdinal:0,encounter,rng:{initial,state:[...rng.state],drawCounter:rng.drawCounter}};
 }
 function startExplore(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext,nodeId:NodeId){
-  const name=getNode(nodeId).name;
+  const name=graphNode(nodeId).name;
   const visit=planVisit(s,nodeId,ctx);
   s.visit=visit;
   s.nodeVisitId=visit.id;
@@ -160,10 +173,12 @@ function endIntent(s:Expedition,e:ExpeditionEffect[],reason:EndReason){
   log(e,s,'safety',`${endNames[reason]}。`);
 }
 function routeKnown(s:Expedition,ctx:ExpeditionContext){
-  return [...s.traveled,...EDGES.flatMap(edge=>[edge.a,edge.b]).filter(nodeId=>has(ctx,`${nodeId}:SURVEYED`))];
+  const g=regionGraph(s.plan.dungeonId);
+  const ids=g.id==='mine'?EDGES.flatMap(edge=>[edge.a,edge.b]):g.nodes.map(n=>n.id);
+  return [...s.traveled,...ids.filter(nodeId=>has(ctx,`${nodeId}:SURVEYED`))];
 }
 function rtnRoute(s:Expedition,ctx:ExpeditionContext,from:NodeId){
-  return pathToEntry(from,routeKnown(s,ctx),!!s.plan.useShortcut||has(ctx,'ElevatorRepaired'));
+  return graphPathToEntry(from,routeKnown(s,ctx),!!s.plan.useShortcut||has(ctx,'ElevatorRepaired'));
 }
 function beginReturn(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
   s.pendingEncounterIds=[];
@@ -192,10 +207,10 @@ function safety(s:Expedition,ctx:ExpeditionContext):EndReason|null{
   const cur=s.currentNodeId;
   const path=cur?rtnRoute(s,ctx,cur):[];
   if(cur && !path) return 'ROUTE_BLOCKED';
-  const safeDuration=(path?pathCost(path,s.plan.useShortcut||has(ctx,'ElevatorRepaired')):0)+OUTDOOR_EDGE_MS;
+  const safeDuration=(path?graphPathCost(path,s.plan.useShortcut||has(ctx,'ElevatorRepaired')):0)+(s.plan.transitMs??OUTDOOR_EDGE_MS);
   const nextNode=s.plan.outboundNodes[s.routeIndex+1];
-  const outboundDuration=nextNode&&cur ? (findEdge(cur,nextNode,s.plan.useShortcut||has(ctx,'ElevatorRepaired'))?.moveTimeMs??0) : 0;
-  const reserveDuration=safeDuration+outboundDuration*2+(nextNode?getNode(nextNode).exploreMs:0);
+  const outboundDuration=nextNode&&cur ? (graphEdge(cur,nextNode,s.plan.useShortcut||has(ctx,'ElevatorRepaired'))?.moveTimeMs??0) : 0;
+  const reserveDuration=safeDuration+outboundDuration*2+(nextNode?graphNode(nextNode).exploreMs:0);
   if(s.at-s.plan.departureSimMs+reserveDuration>s.plan.maxExpeditionMs) return 'TIME_LIMIT';
   if(ctx.rations!==undefined&&ctx.rations<Math.floor((s.at-s.lastRationAt+reserveDuration)/T.rationIntervalMs)) return 'SUPPLY_SHORTAGE';
   return null;
@@ -204,8 +219,9 @@ function continueOutbound(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContex
   const next=s.plan.outboundNodes[s.routeIndex+1];
   const now=s.currentNodeId;
   if(!next||!now){
-    const bossThisTrip=s.resolvedOccurrenceIds.length>0&&e.some(x=>x.type==='WORLD_FACT'&&x.key==='BossFirstDefeated');
-    s.objectiveMet=s.plan.explorationPurpose!=='CHALLENGE'||bossThisTrip||has(ctx,'BossFirstDefeated');
+    const guard=regionGraph(s.plan.dungeonId).guardianFactId;
+    const bossThisTrip=s.resolvedOccurrenceIds.length>0&&e.some(x=>x.type==='WORLD_FACT'&&x.key===guard);
+    s.objectiveMet=s.plan.explorationPurpose!=='CHALLENGE'||bossThisTrip||has(ctx,guard);
     endIntent(s,e,s.objectiveMet?'OBJECTIVE_DONE':'ROUTE_BLOCKED');
     beginReturn(s,e,ctx);
     return;
@@ -221,7 +237,29 @@ function finishSurvey(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
   s.surveyed=[...s.surveyed,id];
   s.remainingNodeExploreMs=0;
   fact(e,s,ctx,`${id}:SURVEYED`,id);
-  log(e,s,'explore',`完成${getNode(id).name}的勘查。`);
+  log(e,s,'explore',`完成${graphNode(id).name}的勘查。`);
+  if(s.plan.dungeonId!=='mine'){
+    const region=regionGraph(s.plan.dungeonId), node=graphNode(id);
+    if(node.note){fact(e,s,ctx,`${id}:CLUE_CONFIRMED`,id);log(e,s,'fact',node.note);}
+    if(node.surveyDrop){
+      const visit=s.nodeVisitId??s.plan.expeditionId;
+      e.push({type:'DROP',id:entityId(s.plan.saveId,'drop',[visit,'region-survey']),at:s.at,occurrenceId:visit,itemId:region.dropId,quantity:s.plan.explorationPurpose==='RESOURCE'?2:1});
+    }
+    if(id===`${region.id}.n07`) fact(e,s,ctx,`${id}:COMPLETED`,id);
+    if(id==='ruins.n04'&&!has(ctx,'ruins.n04:COMPLETED')){
+      if((ctx.toolkits??0)>0){
+        use(e,s,'toolkit');
+        s.mechanism='EXAMINE_BELL_WITH_TOOL';
+        schedule(s,'EVENT_HANDLING',T.bellInvestigationMs);
+        s.visitedEventAttemptIds=[...s.visitedEventAttemptIds,entityId(s.plan.saveId,'mechanism-attempt',[s.plan.expeditionId,id,s.mechanism])];
+        log(e,s,'explore','裝上墊片，打開卡死的鐘匣；先完成記錄，避免啟動守衛。');
+        return;
+      }
+      log(e,s,'fact','鐘匣的銷釘已卡住；沒有工具時只能抄錄外殼，不妨礙通過石室。');
+    }
+    continueOutbound(s,e,ctx);
+    return;
+  }
   if(id==='mine.n07'||id==='mine.n11'){
     fact(e,s,ctx,`${id}:CLUE_CONFIRMED`,id);
     log(e,s,'fact',id==='mine.n07'?'從舊礦帳辨認出升降梯的維修記號。':'甲殼碎片格外巨大，前方是巨甲蟲巢穴。');
@@ -252,8 +290,11 @@ function settle(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
   const id=settlementId(s), endReason=s.abortReason??'OBJECTIVE_DONE';
   const outcome=s.objectiveMet&&!s.retreatLocked?'FULL_SUCCESS':s.surveyed.length>0||s.resolvedOccurrenceIds.length>0?'PARTIAL_SUCCESS':'FAILED_RETREAT';
   const unresolved:string[]=[];
-  if(!has(ctx,'ElevatorRepaired')&&has(ctx,`${LIFT}:DISCOVERED`)) unresolved.push('mine:repair-elevator');
-  if(!has(ctx,'BossFirstDefeated')&&has(ctx,`mine.n11:DISCOVERED`)) unresolved.push('mine:defeat-queen');
+  const g=regionGraph(s.plan.dungeonId);
+  if(g.id==='mine'){
+    if(!has(ctx,'ElevatorRepaired')&&has(ctx,`${LIFT}:DISCOVERED`)) unresolved.push('mine:repair-elevator');
+    if(!has(ctx,'BossFirstDefeated')&&has(ctx,`mine.n11:DISCOVERED`)) unresolved.push('mine:defeat-queen');
+  }else if(!has(ctx,g.guardianFactId)&&has(ctx,`${g.id}.n04:CLUE_CONFIRMED`)) unresolved.push(`${g.id}:defeat-${g.guardian}`);
   s.status='COMPLETED';
   s.nextDueMs=null;
   s.currentEdgeId=null;
@@ -264,6 +305,7 @@ function settle(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
   s.downedRecords=s.downedRecords.map(record=>record.rescueStatus==='MISSING'||record.rescueStatus==='FAILED'?record:{...record,rescueStatus:'RETURNED'});
   const summary:Settlement={expeditionId:s.plan.expeditionId,settlementId:id,termination:s.termination,endReason,outcome,
     elapsedMs:s.at-s.plan.departureSimMs,partyCharacterIds:s.plan.partyCharacterIds,traveled:s.traveled,surveyed:s.surveyed,downedRecords:s.downedRecords,
+    ...(s.plan.regionId?{regionId:s.plan.regionId}:{}),...(s.plan.originTownId?{originTownId:s.plan.originTownId}:{}),
     cargoDisposition:s.termination==='PROTAGONIST_PROTECTED_RECOVERY'?'LOSE_UNPROTECTED':'RETURN',nextUnresolvedObjectiveIds:unresolved};
   e.push({type:'SETTLE',at:s.at,settlement:summary});
 }
@@ -286,8 +328,9 @@ export function advance(state:Expedition,throughMs:number,ctx:ExpeditionContext=
     log(e,s,'supply',`消耗 ${intervals} 份行軍口糧。`);
   }
   const afterRations=ctx.rations===undefined?ctx:{...ctx,rations:ctx.rations-(active?intervals:0)};
+  const region=regionGraph(s.plan.dungeonId);
   switch(s.status){
-    case 'DEPARTING': move(s,e,'town',ENTRY,false,false);break;
+    case 'DEPARTING': move(s,e,'town',region.entry,false,false);break;
     case 'TRAVELING':
     case 'RETURNING': {
       const returning=s.status==='RETURNING', segment=s.segment;
@@ -302,7 +345,7 @@ export function advance(state:Expedition,throughMs:number,ctx:ExpeditionContext=
       }
       if(returning){
         s.returnIndex++;
-        log(e,s,'travel',`撤回${getNode(segment.to).name}。`);
+        log(e,s,'travel',`撤回${graphNode(segment.to).name}。`);
         move(s,e,segment.to,s.returnPath[s.returnIndex+1]??'town',true,s.plan.useShortcut||has(ctx,'ElevatorRepaired'));
       }else{
         s.traveled=[...s.traveled,segment.to];
@@ -310,12 +353,14 @@ export function advance(state:Expedition,throughMs:number,ctx:ExpeditionContext=
         if(segment.to==='mine.n03'){
           for(const branch of ['mine.n04','mine.n06','mine.n08'] as const) fact(e,s,ctx,`${branch}:DISCOVERED`,branch);
           fact(e,s,ctx,'mine.n03:CLUE_CONFIRMED','mine.n03');
+        }else if(region.id!=='mine'&&segment.to===`${region.id}.n02`){
+          for(const branch of region.nodes.filter(n=>n.depth===2)) fact(e,s,ctx,`${branch.id}:DISCOVERED`,branch.id);
         }
         const mayProceed=safety(s,afterRations);
-        if(mayProceed && (mayProceed!=='TIME_LIMIT'||s.returnRequested||s.at-s.plan.departureSimMs+getNode(segment.to).exploreMs>=s.plan.maxExpeditionMs)){
+        if(mayProceed && (mayProceed!=='TIME_LIMIT'||s.returnRequested||s.at-s.plan.departureSimMs+graphNode(segment.to).exploreMs>=s.plan.maxExpeditionMs)){
           endIntent(s,e,mayProceed);
           beginReturn(s,e,afterRations);
-        }else if((segment.to===ENTRY||segment.to==='mine.n03')&&ctx.mpPercent!==undefined&&ctx.mpPercent<25&&s.restCount<1&&!ctx.rested){
+        }else if((segment.to===ENTRY||segment.to==='mine.n03'||graphNode(segment.to).restSite)&&ctx.mpPercent!==undefined&&ctx.mpPercent<25&&s.restCount<1&&!ctx.rested){
           s.restCount++;
           s.restMode='REST';
           schedule(s,'RESTING',T.safeRestMs);
@@ -343,7 +388,7 @@ export function advance(state:Expedition,throughMs:number,ctx:ExpeditionContext=
         s.activeEncounter=encounter;
         s.pendingEncounterIds=s.pendingEncounterIds.filter(id=>id!==encounter.id);
         s.status='ENCOUNTER'; s.nextDueMs=null;
-        log(e,s,'battle',encounter.isBoss?'遇到礦巢巨甲蟲。':'隊伍遭遇魔物，勘查暫停。');
+        log(e,s,'battle',encounter.isBoss?`遇到${region.guardianName}。`:'隊伍遭遇魔物，勘查暫停。');
         e.push({type:'START_BATTLE',at:s.at,encounter});
       }else{
         if(s.remainingNodeExploreMs!==0) throw new Error('EXPEDITION_EXPLORE_INCOMPLETE');
@@ -354,7 +399,10 @@ export function advance(state:Expedition,throughMs:number,ctx:ExpeditionContext=
     case 'EVENT_HANDLING': {
       const id=s.currentNodeId;
       if(id===null||!s.mechanism) throw new Error('UNKNOWN_MINE_MECHANISM');
-      if(s.mechanism==='INSPECT'){
+      if(s.mechanism==='EXAMINE_BELL_WITH_TOOL'){
+        fact(e,s,ctx,`${id}:COMPLETED`,id);
+        log(e,s,'fact','鐘匣的內銘已完整抄錄，收好工具並讓機關保持靜止。');
+      }else if(s.mechanism==='INSPECT'){
         fact(e,s,ctx,`${id}:CLUE_CONFIRMED`,id);
         log(e,s,'fact','升降井的路徑可辨識；帶修理工具或找熟悉機械的夥伴再來。');
       }else if(s.mechanism==='REPAIR_WITH_TOOLS'||s.mechanism==='REPAIR_ASSISTED'){
@@ -465,19 +513,20 @@ export function finishBattle(state:Expedition,now:number,outcome:'WON'|'RETREAT'
   s.activeEncounter=null;
   s.resolvedOccurrenceIds=[...s.resolvedOccurrenceIds,encounter.id];
   s.blockedReason=null;
+  const g=regionGraph(s.plan.dungeonId);
   if(outcome==='WON'){
     log(effects,s,'battle','隊伍結束交戰。');
-    if(encounter.isBoss&&!has(ctx,'BossFirstDefeated')){
-      fact(effects,s,ctx,'BossFirstDefeated',BOSS);
-      fact(effects,s,ctx,`${BOSS}:COMPLETED`,BOSS);
+    if(encounter.isBoss&&!has(ctx,g.guardianFactId)){
+      fact(effects,s,ctx,g.guardianFactId,g.guardianNodeId);
+      fact(effects,s,ctx,`${g.guardianNodeId}:COMPLETED`,g.guardianNodeId);
       if(s.plan.explorationPurpose==='CHALLENGE') s.objectiveMet=true;
-      log(effects,s,'fact','首次擊敗礦巢巨甲蟲，永久記錄已確認。');
+      log(effects,s,'fact',`首次擊敗${g.guardianName}，永久記錄已確認。`);
     }
     if(!s.retreatLocked&&!s.returnRequested){
       effects.push({type:'DROP',
         id:entityId(s.plan.saveId,'drop',[encounter.id,1]),
         at:now,occurrenceId:encounter.id,
-        itemId:encounter.isBoss?'chitin':encounter.monster==='rat'?'mine-tag':encounter.monster==='beetle'?'chitin':'copper-ore',
+        itemId:g.id!=='mine'?g.dropId:encounter.isBoss?'chitin':encounter.monster==='rat'?'mine-tag':encounter.monster==='beetle'?'chitin':'copper-ore',
         quantity:encounter.isBoss?3:1});
     }
   }

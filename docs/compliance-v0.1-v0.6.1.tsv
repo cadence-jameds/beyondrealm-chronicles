@@ -1,0 +1,96 @@
+ID	區段	原規格	要求	判定	v0.1 程式/畫面	可重驗證據	優先	差距／驗收
+01	BASE	G01-01	一次有限遠征，結算後返城，不再自派	FULL	src/expedition/index.ts;src/game/simulation.ts	BR-WORKER-REAL-CYCLE;expedition.lifecycle	P2	限已交付礦坑與安全返程
+02	BASE	G01-02	固定主角，每隊必須派遣，傭兵不可單獨遠征	FULL	src/game/town.ts;src/expedition/index.ts	town-ownership;expedition.lifecycle	P2	固定身分字串不是正式 RC2 ID；另列
+03	BASE	G01-03/G04-11	自動探索/戰鬥、背景離線續算，世界不因焦點停止	FULL	src/game/worker.ts;src/main.ts	BR-WORKER-REAL-CYCLE;expedition.integration	P2	真正同一規則引擎；全平台與長壓另列
+04	BASE	G01-04	冒險團養成、目標、長期回顧	PARTIAL	src/game/projection.ts#L24-L36;src/game/projection.ts#L96-L98	BR-WORKER-REAL-CYCLE	P1	人物經歷、結算與下一目標不足
+05	BASE	G02-01	現代流落異界、固定主角成長起點	PARTIAL	src/game/projection.ts#L19-L25	01-title-desktop.png;原始碼	P2	基本背景存在；建立/外觀與角色起點敘事不足
+06	BASE	G02-02/G02-03	重返現代/多世界與能力傳承	DEFERRED	src/game/content.ts	原 G15 與 v0.2 禁止	P3	不做，不作為本版未通過
+07	BASE	G02-04	探索型世界節點、線路、位置、未知遮蔽、互動資訊	PARTIAL	src/game/projection.ts#L73;src/ui/index.ts	03-offline-map.png;06-mobile-offline-map.png	P0	占位圖無地形與位置資訊；新地圖需真實 graph、選點詳情、鎖定提示與整備入口
+08	BASE	G02-05/G04-06	地下城圖反映真走過的節點、線索、勘探、完成與實體捷徑	PARTIAL	src/game/projection.ts#L67-L72;src/ui/index.ts#L88-L97	expedition.lifecycle;03-offline-map.png	P0	資料與未知遮蔽有；現址/去返路線、狀態閱讀、可縮放詳情欠缺
+09	E02	G03-01	固定永久傭兵、無抽卡或消耗傭兵	FULL	src/game/town.ts#L63-L71	town-ownership;BR-PWA-DESKTOP	P2	四名夥伴是第一版可用內容，不代表擴張量達標
+10	E02	G03-02/G03-05	主角＋最多四人與己方九宮格，點選交換／拖曳	PARTIAL	src/expedition/index.ts#L37-L67;src/ui/index.ts#L74-L82	戰術/隊形單元;04-offline-party.png	P1	資料驗證與兩操作存在，五人實機與觸控/鍵盤流程未驗；基準四名夥伴加主角容量已足
+11	E02	G03-03/G03-C01/G03-C05	六項能力、HP/MP/EXP、16 固定天賦與每人兩項	PARTIAL	src/rules/character.ts#L50-L75;src/game/projection.ts#L24-L36	rules-growth-profile;04-offline-party.png	P2	資料有；跨頁姓名/屬性/兩天賦/來源說明與種族階梯不足
+12	E02	G03-04/G03-D01/G10-2	不鎖職業，靠知識、熟練、需求、裝備塑造定位	FULL	src/rules/character.ts#L131-L186;src/game/town.ts	rules;town-ownership	P2	原型技能子集內完成，不是完整技能庫
+13	E02	G03-06/G03-B06	每人重大經歷、退場紀念及團隊篇章分開	MISSING	src/game/projection.ts#L35;src/game/projection.ts#L98	原始碼	P1	「重大經歷」目前是傷勢警告；不把它當記憶。永久退場暫不得啟用未核准公式
+14	E02	G03-C02/G03-2	永久整數 EXP、100 級、每級成長/自由點，無升級自動補滿	FULL	src/rules/character.ts#L79-L109	rules;rules-growth-profile	P2	包含 1/20/50/100 測樣；正式種族曲線另列
+15	E02	G03-C03	既定累進配點成本與不得免費重配	FULL	src/rules/character.ts#L114-L125	rules-growth-profile	P2	UI 成本提示仍有缺
+16	E02	G03-C04	種族基底與跨種族長期曲線	PARTIAL	src/rules/character.ts#L50-L75	rules-growth-profile	P1	測試替代種族不是真量產種族表；未封版數值留候選
+17	E02	G03-D02/G03-2	共用熟練度階段與修練總等級、來源驗證	PARTIAL	src/rules/character.ts#L161-L186;src/kernel/proficiency.ts	rules;kernel-fixture	P1	原型 P 與 T420 工程向量分離；正式授權曲線、報表與消費解析不可混用
+18	E02	G03-D03/G03-D04	武器、技藝、跨領域學習及裝備前置	PARTIAL	src/rules/character.ts#L131-L186;src/game/projection.ts#L52	rules;town-ownership	P1	現有少量技能與領域；缺典籍、練習進度與不可學理由無法讀
+19	CONTENT	G03-D05/G03-D06	13 魔法分支/3 信仰分類，144+36 技能最終庫	DEFERRED	src/rules	原 G15 原型範圍、內容待驗	P3	不要求一次性填空技能；擴張仍須保留分類契約
+20	E02	G03-B01/G03-5	受傷、壓力入帳與人員永久死亡／失蹤風險	PARTIAL	src/rules/character.ts;src/expedition/index.ts	expedition.lifecycle;expedition.integration	P1	測到 Downed、保護和返程，永久事故狀態未完整；未核准死亡率與偏置不得自行開啟
+21	E02	G03-B02/G03-B03/G03-5	主角不永久死亡，Downed → 救援 → 實耗返城	PARTIAL	src/expedition/index.ts;src/game/simulation.ts	expedition.lifecycle seed 44	P0	純引擎測資料，不是相應畫面；欠可搬運體重、救援油盡時物資/隊友成果細分
+22	E02	G03-B04/G03-B05	醫療、療養、風險提示、避免虛構死亡機率	PARTIAL	src/game/town.ts#L99-L117;src/game/projection.ts#L45-L51	town-ownership;原始碼	P1	醫療可用；缺休養／取消／努力風險界線與顯示
+23	E02	G04-01/G04-13/G04-3	既定四層十二節點/十三邊/三支線，修復後才有 3 分鐘雙向捷徑	FULL	src/expedition/map.ts#L12-L35	expedition.lifecycle;expedition.progression	P1	v0.2 不得改既有圖路與捷徑語義，擴張外層世界
+24	E02	G04-02/G04-2	唯一出征、不可變的目標/角色/路線/戰術/版本參照	PARTIAL	src/expedition/index.ts#L37-L67;src/game/simulation.ts#L204-L225	expedition.lifecycle;expedition.integration	P0	現有出征驗證有效；戰鬥讀鎖定中的 live tactics，應驗證重載/升版完全遵守 plan snapshot
+25	E02	G04-03/G04-04	五類事件、不同解法、明示先決及按策略自動解	PARTIAL	src/expedition/index.ts#L218-L268	expedition.lifecycle;expedition.progression	P1	遭遇/探索/升降梯多法有原型，事件資料、解法視圖和節點對照未完整
+26	E02	G04-05	有限重試、受阻可以繞行／撤退，不循環停滯	PARTIAL	src/expedition/index.ts	expedition.lifecycle;expedition.integration	P1	升降梯等有限；所有新版事件都要遇到不足材料與無路回退時回到有效狀態
+27	E02	G04-07/G04-14	可重生一般遭遇、Boss/唯一事件不重領，固定 occurrence RNG	PARTIAL	src/expedition/index.ts#L126-L144;src/game/simulation.ts	expedition.progression	P1	原型每次探訪單次普通遭遇與少量強制事件；新版要以種子/回程/重登證明並保留候選權重
+28	E02	G04-08/G04-15	戰鬥停探索，休息回魔/補給、風險階梯與優先撤退	PARTIAL	src/expedition/index.ts#L168-L187;src/rules/combat.ts	expedition.lifecycle;rules	P0	充足/不足路徑的負重和救援尚未完；整備面現不提供可讀預測和完整門檻
+29	E02	G04-09	估算出發、探索、一般返程與救援返程可見	MISSING	src/expedition/index.ts#L59-L66;src/game/projection.ts#L74-L89	07-expedition-before-reopen.png	P0	只有未顯示的合計 estimatedTravelMs；實際 RETURNING 畫面還顯示上個礦點。以同一規則顯示各段時長、估計 vs 已過、未知/重算原因
+30	E02	G04-10	部分成功、未達目標、後續探索與可辨識回城結果	PARTIAL	src/expedition/index.ts#L251-L268;src/game/projection.ts#L96	08-settlement.png;expedition.lifecycle	P1	權威有未解決目標，玩家結算畫面缺下一步與成長、發現摘要
+31	E02	G05-01/G05-02	沒有手動戰鬥、開箱即有可用預設 AI	FULL	src/rules/combat.ts;src/game/simulation.ts	BR-WORKER-REAL-CYCLE;rules	P1	E02 已測內容範圍；不展示敵我即時戰場
+32	E02	G05-03/G05-04	可編輯條件/優先序/門檻/目標/探索與後備	MISSING	src/game/projection.ts#L65-L66;src/ui/index.ts	原始碼;04-offline-party.png	P1	現有是少數固定門檻的按鈕；函式可解讀條件不代表玩家可編
+33	E02	G05-05	戰術選擇、失敗原因／目標／命中／格擋／HP/MP可追溯	PARTIAL	src/game/simulation.ts#L136-L156;src/ui/index.ts#L148-L154	09-battle-journal.png;rules	P1	有展開戰鬥資料但非全部欄、活動只取最近24行；缺不耗 RNG 的預覽
+34	E02	G05-1	九宮格/盾格擋/攻距/行動/MP 的分工、整數傷害	PARTIAL	src/rules/combat.ts;src/rules/character.ts	rules;expedition.integration	P1	核心可跑；所有正式招式、三掩護/九宮格組合與群攻邊界證據不足
+35	E02	G05-2	成長收據不可重發、戰後帳實一致	PARTIAL	src/game/simulation.ts#L136-L156;src/game/town.ts#L24-L41	expedition.integration;kernel-fixture	P0	原型做重播/去重，但缺正式收據的業務唯一鍵/來源/指紋
+36	E01	G06/E.1.1	唯一 simCursor + closureTarget、正向事件時鐘/分批重放	PARTIAL	src/kernel;src/game/worker.ts#L22-L46;src/game/checkpoint.ts#L64-L102	kernel-timeline;expedition.integration;BR-WORKER-REAL-CYCLE	P0	主引擎有，prototype deserialize 驗證比 RC2 壓縮，須測壞列與 pending=cursor
+37	E01	G06/E.1.1/E.1.3	前台和離線同一 reducer；時間異常凍結端點、自選重錨/確認/暫緩	PARTIAL	src/kernel;src/game/projection.ts#L90-L93	kernel-timeline;BR-WORKER-REAL-CYCLE	P0	核心控制有；畫面沒清楚列凍結的端點/明示暫緩；需重啟跨時間異常
+38	E01	G06/E.1.2	同刻依固定 phase/order、完整結案後才接受一般命令	CONFLICT	src/game/simulation.ts#L9-L26;src/game/worker.ts	kernel-timeline;town-ownership	P0	玩家 TownJob 完成 phase20，RC2 應為 phase10 due action；不得無遷移與重播測試直接改舊 pending
+39	E01	G06/E.1.3/E.1.4	長段合法時間不硬截斷；可分片恢復與呈現 phase barrier	PARTIAL	src/game/worker.ts#L22-L46;src/game/projection.ts#L90-L93	expedition.integration 8h 對 8×1h;kernel-timeline	P1	已測 8h 種子；無數月、頻繁中斷、穩定 blocked 及超量分頁實測
+40	E01	G06/E.1.4/E.2	RNG 分域、同輸入穩定與 canonical bytes	FULL	src/kernel/rng.ts;src/kernel/canonical.ts	kernel;kernel-fixture;kernel-browser	P2	RC2 參考向量和 Workers 已測；不是全產品所有資料格式
+41	E01	E.1.2/E.2 DD-01	正式 IDB store/index/row 與權威 checkpoint 驗證	PARTIAL	src/storage;src/game/checkpoint.ts#L64-L102	storage-browser;storage-prototype	P0	隔離 RC2 可驗；產品資料型別只部分驗證，多表互斥、row type/digest、queue order 或 allocator 缺反例
+42	E01	E.1.3 DD-02	登錄表、durable inbox、命令凍結參數、閉合期間禁止	PARTIAL	src/kernel;src/game/worker.ts#L81-L91	storage-browser;kernel-browser;town-ownership	P0	環境的 typed wallet 參考不證明所有產品 commands 都採同 schema；補新舊混合、早到、重複、回版
+43	E01	E.1.4 DD-04	事件/命令/收據 ID 與結構化業務唯一鍵	CONFLICT	src/game/town.ts#L24-L41;src/game/town.ts#L53-L71	kernel-fixture;原始碼	P0	正式參考的命名空間與來源 tuple 不是玩家模型；不得破壞舊 ID；新 emit/讀取需版本化並驗重播
+44	E01	E.1.5 DD-05	版本化語義投影，驗 checksum 後 staging 匯回	PARTIAL	src/game/checkpoint.ts#L104-L110;src/game/worker.ts#L55-L79	storage;storage-browser;BR-WORKER-REAL-CYCLE	P0	原型現有備份有效；全正式語義投影、所有版本欄與版本 adapter 尚無；壞檔不得覆蓋
+45	E01	G06/E.1.3	失敗不發布半套結果、回復已提交狀態、跨分頁競態	PARTIAL	src/storage;src/game/worker.ts#L22-L46	storage-browser CAS、abort、注入 quota	P0	針對測試 profile；在真「玩家」profile 跨頁、quota、匯入中斷需補；不是斷電證據
+46	E01	G06/E.3	前置技術參考包測試、原設計機器資產分級核驗	PARTIAL	src/kernel;src/storage	kernel-fixture;kernel-browser;storage-browser	P1	官方 vector 的受測 subset 有證據；嵌入 RC1 規格未附 99 逐項斷言，不能逐一聲稱完成
+47	E03	G07-01/G07-03	摘要/事件/戰鬥三層，永久效果不由日誌支配	PARTIAL	src/ui/index.ts#L148-L154;src/game/checkpoint.ts#L104-L110	09-battle-journal.png;expedition.integration	P1	分層存在，沒有完整英/中 log 字段與永久人員過往頁
+48	E03	G07-02/G07-04	最近 20 次遠征環形保留；摘要先到，逐戰按需讀	PARTIAL	src/game/projection.ts#L89;src/game/projection.ts#L97;src/game/checkpoint.ts	expedition.integration;原始碼	P1	有 20 上限但全部投影傳送，活動只有24行；補 21 次、開頁只讀摘要、指定一戰載入
+49	E03	G07-05	已解決／未解決、後續目標、退場原因可理解	PARTIAL	src/game/projection.ts#L96-L98	08-settlement.png;原始碼	P1	把現有權威資料投影給使用者，不創造假目標
+50	WP	G07-06/G08-04	World Chronicle 與精度封口	DEFERRED	src/kernel;src/game/projection.ts#L98	WP 未啟用;kernel-timeline	P3	既有團隊紀事不是 WP，保持 off
+51	E01	G08-01	真正單機、HTTPS/localhost 安裝、完整本機儲存	FULL	src/main.ts;vite.config.ts;docs/PLAY-OFFLINE.txt	BR-PWA-DESKTOP;BR-PWA-MOBILE-EMULATION;10-unzipped-game-offline.png	P1	限 QA 目標的 Chromium；手機模擬不是實機
+52	E01	G08-02/G08-03	介面投影/Worker/規則/資料拆分、可注入測時	PARTIAL	src/game;src/kernel;src/storage;src/ui	71/71 Vitest;三場 browser QA	P1	核心模組分開，但大量硬編寫內容、見 G02/ G10；補場景資料註冊、不可引入第二權威
+53	E03	G09-0	物品永遠單一容器及唯一 owner/sharing guard	PARTIAL	src/game/town.ts#L14-L41;src/game/checkpoint.ts	town-ownership;expedition.integration	P0	原型有城庫/裝備/貨物，正式 item/來源 ID/狀態/容器細則未全；擴充先加資產守恆
+54	E03	G09-0	雙手、盾牌、占用互斥，卸裝也移動同一實體	FULL	src/game/town.ts#L91-L97	town-ownership	P1	已測模型中的手部占用；跨手機端操作待驗
+55	E03	G09-1	實際能搬的角色與力量計算、救援重量/保留容量、補給底線	CONFLICT	src/game/simulation.ts#L46-L79	expedition.lifecycle;原始碼	P0	固定12kg＋每人4kg、救援固定1kg且含 Downed 隊員；先追蹤安全人員後再算載量，避免首次導入使已在途舊局變結果
+56	E03	G09-1	貨物選擇按明確政策/排序，安全優先且保護任務物資	PARTIAL	src/game/simulation.ts#L57-L79;src/game/simulation.ts#L115-L131	expedition.integration;原始碼	P0	平常回收守住任務；排序與終止遺失不同，缺貨物方針 GUI 與救援超載保留實測
+57	E03	G09-2	掉落、拾取、貨物、返城、退回/遺失彼此不同	PARTIAL	src/game/simulation.ts#L115-L156;src/game/projection.ts#L96	expedition.integration;expedition.lifecycle	P0	完整分態來源/玩家明示/重送測試未成，特別是救援、任務物品及多棧
+58	E03	G09-2	ExpeditionSettlementV1 真正結算、EXP只顯示一次	PARTIAL	src/game/simulation.ts;src/game/projection.ts#L96	08-settlement.png;expedition.integration	P1	已試 B1；正式 schema、發現、XP、熟練度、人物狀況與待辦要補
+59	E03	G10-0	唯一 TownJob 佔用與完成，NPC 只處於一個權威位置	PARTIAL	src/game/town.ts#L99-L117;src/game/simulation.ts	town-ownership	P0	佔用已有；缺 NPC 地點/距離審核，加地點前須補；phase20 另列衝突
+60	E03	G10-1	永招 offer 快照、費用、名額、只招一次	PARTIAL	src/game/town.ts#L63-L71;src/game/projection.ts#L38	town-ownership;BR-PWA-DESKTOP	P1	持久無重抽；缺完整候選預覽／角色業務 ID 凍結／容量及有效性理由
+61	E03	G10-2	醫療與 HP/MP/傷勢獨立，休養取消/退款	PARTIAL	src/game/town.ts#L99-L117;src/game/projection.ts#L45-L51	town-ownership	P1	有三類治療；休養、時段、取消與退款路徑未完整
+62	E03	G10-2	物流數量、整數貨幣、有效報價與實際庫存，原子買賣	PARTIAL	src/game/town.ts#L72-L89;src/game/projection.ts#L39-L44	town-ownership;storage-browser reference wallet	P1	真庫存/扣款與過期拒絕有；需呈現明確報價、數量小計、到期原因；跨鎮價格與來源標示未驗
+63	E03	G10-2	無職業跨領域學習 先決/典籍/時間/收據	PARTIAL	src/game/town.ts#L99-L117;src/rules/character.ts#L131-L159	town-ownership;rules	P1	有一部分學習關係、時間與花費，缺跨導師內容和理由 UI
+64	E03	G11-0	三種證據政策、接取 order、真正實物扣除、一次領獎	PARTIAL	src/game/town.ts#L118-L131;src/game/projection.ts#L60-L64	town-ownership;expedition.progression	P0	有三型、消費與去重；缺顯示政策和完整來源收據／多步任務 state，舊任務 ID 保持不變
+65	E03	G11-0/G11-1	主線不死鎖、補救來源、可推的已接受第一城第一坑流程	PARTIAL	src/game/town.ts;src/expedition/index.ts	expedition.progression seed fe…	P1	有可走通 seed，其他種子/物資遺失與錯過 B1–B4 任務可重新取得要重驗；不是 20–30 項
+66	WP	WP-01—WP-06	架構接口：精度、世界進度、NPC 詞條、有限世界事件	DEFERRED	src/kernel;src/game/projection.ts#L98	原 G15/v0.2 禁止正式開啟	P3	不可用現有地圖/鎮服務冒稱 WP
+67	WP	WP-07—WP-09	共用時鐘、異常恢復、跨省紀事、階段開關	DEFERRED	src/kernel;src/game/worker.ts	kernel-timeline	P3	有 OFF 及相位工程基礎；正式世界輸入/輸出與玩家 UI 未交付且非本階段
+68	WP	WP-10—WP-13	WP12 matrix、相依/版本/容量保護與可核證因果	DEFERRED	src/kernel;src/storage	原 G15/v0.2 禁止正式開啟	P3	不增加 NPC 自主演化；不得偷偷更改玩家資產、歷史、死亡和已結案
+69	G13	G13-01—02	畫風：水彩繪本、紙感、天空和前/中/後景、細墨線	PARTIAL	docs/art-manifest.contact.webp;docs/art-manifest.notes.md	01-title-desktop.png;02-town-desktop.png;參考圖人工檢視	P1	部分場景達方向，大量圖/介面部件與地圖欠統一；不把生成數量當視覺驗收
+70	G13	G13-03	場景、人物、怪物、物品能力、世界／地下城與 UI 素材	PARTIAL	public;docs/art-manifest.json	71 本機素材規格檢查;01–10 QA 截圖	P1	未完整曝光到遊戲畫面，世界圖缺手繪插圖；擴張補雙用途 Boss/怪物/任務物品
+71	G13	G13-04	所有素材原創/參考不抄內容和文字、統一提示與授權紀錄	PARTIAL	art-source;docs/art-manifest.notes.md	生成/手製資產清單	P2	來源清單有；未以每張素材做 G13 一致性審核與實機對照
+72	G13	G13-05	素材全本地、可壓縮、有 manifest，壞檔 fallback/效能	PARTIAL	public;docs/art-manifest.json;vite.config.ts	BR-PWA-DESKTOP;BR-PWA-MOBILE-EMULATION	P1	已驗未外連與基本圖可用；大量新版場景的離線 cache 預算、載入、錯檔視圖未驗
+73	G14	G14-01/G14-02	清楚導航、多終端、對比、文字放大、鍵盤/觸控	PARTIAL	src/ui/index.ts;src/ui/style.css	05/06 手機模擬；Pages-desktop/Pages-mobile-simulated	P1	框架與字體設定有；完整手勢、長表、焦點返回、多手機/4K 與 WCAG 對比尚無
+74	G14	G14-04	G14 地圖／城鎮／出征／遠征應主次清楚	PARTIAL	src/ui/index.ts#L88-L146	02–03/07 QA PNG	P0	世界/邊城/待命要由同一整備入口；去返 ETA 唯一計算；地點只是導航不自派
+75	G14	G14-05	關鍵操作確認、錯誤原因、不重複提交、邏輯上專注	PARTIAL	src/ui/index.ts#L200-L257;src/game/worker.ts	BR-WORKER-REAL-CYCLE;storage-browser	P0	確認存在；錯誤粒度與多頁行為、重整/匯入場景未全驗
+76	G14	G14-06	全部 UI/美術驗收（預定矩陣）	NOT VERIFIED	docs/verification.md	公開只有三場 Chrome 測試及各截圖	P1	需要每項有型別、正負案例、版本、截圖與通過依據
+77	G15	G15-01—G15-03	權威規格/先實作 E01→E02→E03、現行／草案不混	PARTIAL	AGENTS.md;docs/spec;docs/verification.md	規格包 SHA/子檔 manifest；分開 JS DB	P0	機器契約與產品使用部分不同；依矩陣完成而非把里程碑當完成
+78	G15	G15-04	首次可玩 原型循環：建檔、整備、出發、離線、返城與繼續	FULL	src/main.ts;src/game;src/expedition	BR-WORKER-REAL-CYCLE;07–09 QA PNG	P0	只證明 v0.1 之 B1 一輪；不能等同深層和 27 畫面全過
+79	G15	G15-05	E01/C/S/Q/成長／全部 G13/G14 驗收、Draft PR、可玩離線 ZIP	PARTIAL	docs/verification.md;docs/PLAY-OFFLINE.txt	PR #1 / v0.1 ZIP / SHA/Pages /71 tests	P0	交付物已存在不代表各項驗收；v0.2 需同一 HEAD、同版、備份前後、實際循環
+80	G15	§9/DEMO-1/§11.2	至少一條深層可通關、其他路線能安全失敗、完成遊玩者驗收	PARTIAL	src/expedition;src/game;tests/expedition.progression.test.ts	深層純引擎種子 91/44/3a/fe…;BR-WORKER-REAL-CYCLE 只到 B1	P0	需實際 UI 第二深度、回城補算、新區、救援與世界轉移，不冒稱 AI 正常完整通關
+81	G15	§11.1/§11.3	99 原設計測試與實驗結果可逐一追溯	NOT VERIFIED	docs/verification-legacy.tsv	無受測逐項依據；71 本地 Vitest≠原99	P1	保持 NOT RUN；在不發明映射的前提加入新可重驗斷言
+82	G15	G08/G14/G15	Android/iOS 真機、Windows 原生解包與離線安裝	NOT VERIFIED	docs/PLAY-OFFLINE.txt;docs/verification.md	桌面 Chromium、Android尺寸/touch模擬、Linux ZIP smoke	P1	可報模擬與 Linux 離線；不能報真機、原生 Windows 或幀率正常
+83	BASE	G12	不引入自主 LLM NPC／全面模擬	FULL	src/game;src/kernel;package.json	依賴稽核及 browser 無外部請求	P3	延續禁止，不安排開發
+84	E01	E01-G01	RNG 參考向量、範圍拒絕/續抽、跨執行器	PARTIAL	src/kernel/rng.ts	kernel-fixture 500＋50＋72；部分 Chromium Worker	P1	仍欠 Android 真機；不能與 PC 換算
+85	E01	E01-G02	T420 工程向量與正式/原型熟練度曲線分離	FULL	src/kernel/proficiency.ts;src/rules/character.ts	kernel-fixture;rules-growth-profile	P2	僅此工程隔離與參考向量，不等於平衡定案
+86	E01	E01-G03	多人同時 Downed、一次鎖退、不恢復深入	FULL	src/kernel/timeline.ts;src/expedition/index.ts	kernel-timeline;expedition.lifecycle	P1	核心閉環有；G09 搬運仍分列衝突
+87	E01	E01-G04	一次離線補算與等價分片、戰鬥 checkpoint 重開	FULL	src/kernel/timeline.ts;src/game/checkpoint.ts	expedition.integration 8h／8×1h	P1	此列限既有固定種子的結果與語義雜湊，並非所有壓力測試
+88	E01	E01-G05	戰鬥消費先入帳、完成才長熟練、中斷不退款	PARTIAL	src/rules/combat.ts;src/game/simulation.ts	rules;expedition.integration	P1	目標／耗材／階段／故障全排列未測，特定完成後重試與 route 版本需補
+89	E01	E01-G06	IDB 原子確認及故障注入	PARTIAL	src/storage	storage-browser 真 abort/CAS，配額合成注入	P0	通過特定故障；不能說實體瀏覽器配額耗盡或 OS 斷電
+90	E01	E01-G07	跨分頁鎖、Worker 重開與重送去重	PARTIAL	src/storage;src/game/worker.ts	storage-browser;kernel-browser	P0	隔離 fixture 的重送/競爭通過；所有產品命令仍未壓測
+91	E01	E01-G08	版本釘選、備份格式與遷移	PARTIAL	src/game/checkpoint.ts;src/storage	storage-prototype;storage-browser	P0	能拒絕不相容並開現有版；正式升級在途資料未測
+92	E01	E01-G09	回退、90日確認、重錨與一年合理時間	PARTIAL	src/kernel/timeline.ts;src/game/worker.ts	kernel-timeline;BR-WORKER-REAL-CYCLE	P1	注入時間不是實際等待一年；完整異常 GUI 未驗
+93	E01	E01-G10	WP 障礙與復原，關閉不阻礙已核准主線	FULL	src/kernel/timeline.ts;src/game/simulation.ts	kernel-timeline;expedition.progression	P1	限 disabled 及隔離 fixture barrier；不啟用 live WP
+94	E01	E01-G11	20 筆詳報輪替，永久資料獨立	PARTIAL	src/game/checkpoint.ts;src/game/projection.ts	expedition.integration;基準驗收文件	P1	保留規則存在；沒有 21 趟瀏覽器實跑和真正按需讀
+95	E01	E01-G12	備份匯出、拒損、確認匯回、不傷有效原檔	FULL	src/storage;src/game/worker.ts	storage-browser	P0	限相同相容版本的參考 schema，產品升版、裝置待驗

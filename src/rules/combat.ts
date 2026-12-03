@@ -6,13 +6,15 @@ import {fists,skills} from './catalog';
 import type {Domain,Element,Range,Skill,WeaponDefinition} from './catalog';
 import {allocateEncounterExp,equippedGear,grantExp,injuryGrades,maxHP,normalizeRuleSeed,proficiencyLevel,recordUse,shieldOf,weaponOf} from './character';
 import type {Character} from './character';
+import {monsterSkills} from './monsters';
+import type {MonsterSkillId} from './monsters';
 
 export type CombatStatus='ACTIVE'|'DOWNED'|'STABILIZED';
 export type BattleStatus='ACTIVE'|'WON'|'RETREAT'|'PROTECTED_RECOVERY';
-export type TargetSelector='FIRST'|'LOWEST_HP'|'CLOSEST';
+export type TargetSelector='FIRST'|'LOWEST_HP'|'CLOSEST'|'DEEPEST';
 export type TacticCondition={kind:'ALWAYS'}|{kind:'SELF_HP_BELOW'|'ALLY_HP_BELOW'; value:number}|{kind:'MP_AT_LEAST'; value:number}|{kind:'ENEMY_COUNT_AT_LEAST';value:number};
 export type TacticRule={skillId:string;conditions?:readonly TacticCondition[];target?:TargetSelector};
-export type FormationMember={character:Character;row:number;column:number;tactics?:readonly TacticRule[];naturalAttack?:WeaponDefinition};
+export type FormationMember={character:Character;row:number;column:number;tactics?:readonly TacticRule[];naturalAttack?:WeaponDefinition;naturalTarget?:TargetSelector;naturalArmor?:{armor:number;mdef:number};enemySkillIds?:readonly MonsterSkillId[]};
 export type CombatMember=FormationMember&{
   combatStatus:CombatStatus;readyAt:number;shieldHP:number;guardUntil:number; cooldowns:Record<string,number>;
 };
@@ -81,10 +83,17 @@ export function startBattle(party:readonly FormationMember[],enemies:readonly Fo
   }
   const rescueKits=options.rescueKits??0,expPool=options.expPool??0,battleLimitMs=options.battleLimitMs??120_000;
   if(!integer(rescueKits)||!integer(expPool)||!integer(battleLimitMs)||battleLimitMs<1||!integer(now+battleLimitMs))throw new RangeError('非法遭遇設定');
+  if(party.some(m=>m.naturalArmor||m.enemySkillIds?.length))throw new Error('隊伍不能借用怪物專用規則');
+  if(enemies.some(m=>m.enemySkillIds?.some(id=>!Object.hasOwn(monsterSkills,id))||
+    m.naturalArmor&&(!integer(m.naturalArmor.armor)||!integer(m.naturalArmor.mdef))||
+    m.naturalAttack&&(!integer(m.naturalAttack.dmg)||!integer(m.naturalAttack.durationMs)||m.naturalAttack.durationMs===0)))throw new Error('無效怪物行動配置');
   const build=(entries:readonly FormationMember[]):CombatMember[]=>entries.map(e=>({
     character:structuredClone(e.character),row:e.row,column:e.column,
     ...(e.tactics?{tactics:e.tactics.map(r=>({skillId:r.skillId,...(r.target?{target:r.target}:{}),...(r.conditions?{conditions:structuredClone(r.conditions)}:{})}))}:{}),
     ...(e.naturalAttack?{naturalAttack:structuredClone(e.naturalAttack)}:{}),
+    ...(e.naturalTarget?{naturalTarget:e.naturalTarget}:{}),
+    ...(e.naturalArmor?{naturalArmor:{...e.naturalArmor}}:{}),
+    ...(e.enemySkillIds?{enemySkillIds:[...e.enemySkillIds]}:{}),
     combatStatus:'ACTIVE',readyAt:now,shieldHP:0,guardUntil:0,cooldowns:{}
   }));
   return {id,now,dueAt:now,startedAt:now,limitAt:now+battleLimitMs,status:'ACTIVE',formationVersion:0,
@@ -92,9 +101,17 @@ export function startBattle(party:readonly FormationMember[],enemies:readonly Fo
     retreatLocked:false,abortReason:null,downed:[],logs:[],nextOrdinal:1,expPool,participants:party.map(m=>m.character.id)};
 }
 
-function available(c:CombatMember,k:string,sk:Skill,now:number,checkCost:boolean){
+function isKnownSkill(c:CombatMember,side:Side,k:string){
+  return c.character.learned.includes(k)||side==='enemies'&&c.enemySkillIds?.includes(k as MonsterSkillId)===true;
+}
+function actionSkill(c:CombatMember,side:Side,k:string):Skill|undefined{
+  if(Object.hasOwn(skills,k))return skills[k];
+  if(side==='enemies'&&c.enemySkillIds?.includes(k as MonsterSkillId)&&Object.hasOwn(monsterSkills,k))return monsterSkills[k as MonsterSkillId];
+  return undefined;
+}
+function available(c:CombatMember,side:Side,k:string,sk:Skill,now:number,checkCost:boolean){
   if(!isActive(c))return false;
-  if(k!=='attack'&&!c.character.learned.includes(k))return false;
+  if(k!=='attack'&&!isKnownSkill(c,side,k))return false;
   if(checkCost&&(c.character.currentMP<sk.mp||(c.cooldowns[k]??0)>now))return false;
   if(proficiencyLevel(c.character,sk.domain)<(sk.minDomain??0))return false;
   if(sk.prior&&!c.character.learned.includes(sk.prior))return false;
@@ -114,6 +131,7 @@ function pick(s:BattleState,side:Side,a:CombatMember,sk:Skill,selector:TargetSel
   const target=s[supportive(sk)?side:sideOf(side)].filter(t=>legalTarget(s,a,t,sk));
   target.sort((x,y)=>{
     if(selector==='LOWEST_HP'){const d=x.character.currentHP*maxHP(y.character)-y.character.currentHP*maxHP(x.character);if(d)return d;}
+    if(selector==='DEEPEST'){const d=y.row-x.row||Math.abs(x.column-a.column)-Math.abs(y.column-a.column);if(d)return d;}
     if(selector==='CLOSEST'){const d=(x.row+Math.abs(x.column-a.column))-(y.row+Math.abs(y.column-a.column));if(d)return d;}
     return x.row-y.row||x.column-y.column||sorted(x,y);
   });
@@ -133,7 +151,7 @@ function conditions(s:BattleState,side:Side,a:CombatMember,items:readonly Tactic
 function basic(a:CombatMember):Skill{
   const weapon=weaponOf(a.character);
   const gear=weapon??a.naturalAttack??fists;
-  return {name:'普通攻擊',domain:gear.domain,kind:'PHYSICAL',range:gear.range,mp:0,power:gear.dmg,castMs:gear.durationMs,recoveryMs:400,cooldownMs:0,retarget:'RESELECT_AT_RESOLVE',...(weapon?{weapon:gear.domain}:{})};
+  return {name:gear.actionName??'普通攻擊',domain:gear.domain,kind:'PHYSICAL',range:gear.range,mp:0,power:gear.dmg,castMs:gear.durationMs,recoveryMs:400,cooldownMs:0,retarget:'RESELECT_AT_RESOLVE',...(weapon?{weapon:gear.domain}:{})};
 }
 function trialMoves(s:BattleState,side:Side,a:CombatMember,sk:Skill){
   const current={row:a.row,column:a.column};
@@ -150,15 +168,15 @@ function start(s:BattleState,side:Side,a:CombatMember){
     conditions:skills[skillId]?.kind==='HEAL'?[{kind:'ALLY_HP_BELOW',value:50}]:[]}));
   const ordered=a.tactics??defaultTactics;
   let skillId='attack';
-  let definition:ActionDefinition=basic(a),selected:CombatMember|undefined,selector:TargetSelector='CLOSEST';
+  let definition:ActionDefinition=basic(a),selected:CombatMember|undefined,selector:TargetSelector=(side==='enemies'?a.naturalTarget:undefined)??'CLOSEST';
   let move:Action['move'];
   const tacticTrace:string[]=[];
   for(const path of ordered){
-    if(!Object.hasOwn(skills,path.skillId)){tacticTrace.push('略過未知技能。');continue;}
-    const skill=skills[path.skillId]!;
+    const skill=actionSkill(a,side,path.skillId);
+    if(!skill){tacticTrace.push('略過未知技能。');continue;}
     if(!conditions(s,side,a,path.conditions??[])){tacticTrace.push(`${skill.name}：條件不成立。`);continue;}
-    if(!available(a,path.skillId,skill,s.now,true)){
-      const reason=!a.character.learned.includes(path.skillId)?'尚未習得':a.character.currentMP<skill.mp?'MP 不足':
+    if(!available(a,side,path.skillId,skill,s.now,true)){
+      const reason=!isKnownSkill(a,side,path.skillId)?'尚未習得':a.character.currentMP<skill.mp?'MP 不足':
         (a.cooldowns[path.skillId]??0)>s.now?'技能冷卻中':'裝備或修練條件不符';
       tacticTrace.push(`${skill.name}：${reason}。`);continue;
     }
@@ -225,8 +243,8 @@ function damage(s:BattleState,a:CombatMember,t0:CombatMember,enemySide:Side,d:Sk
   }
   const gear=equippedGear(t.character);
   const def=physical
-    ?gear.reduce((acc,g)=>acc+(g.armor??0),0)+Math.floor(22*(other.VIT-10)/100)
-    :gear.reduce((acc,g)=>acc+(g.mdef??0),0)+Math.floor((22*(other.WIS-10)+8*(other.INT-10))/100);
+    ?gear.reduce((acc,g)=>acc+(g.armor??0),t.naturalArmor?.armor??0)+Math.floor(22*(other.VIT-10)/100)
+    :gear.reduce((acc,g)=>acc+(g.mdef??0),t.naturalArmor?.mdef??0)+Math.floor((22*(other.WIS-10)+8*(other.INT-10))/100);
   const training=proficiencyLevel(a.character,d.domain);
   const baseScaled=Math.max(100,d.power*100+(physical?84*(stats.STR-10)+24*(stats.DEX-10):93*(stats.INT-10)+35*(stats.WIS-10))+training*65);
   const ratio=elementRatio(d.element??a.character.element,t.character.element);
@@ -262,7 +280,7 @@ function resolve(s:BattleState,x:Action){
     log(s,{runner:x.actorId,kind:'WAIT',token:x.token,detail:'沒有合法攻擊，短暫防守並重新檢查。'});
   }else{
     const skill=d as Skill;
-    if(!available(actor,x.skillId,skill,s.now,false)){cancel(s,x,'裝備或技能條件已失效。');return;}
+    if(!available(actor,x.side,x.skillId,skill,s.now,false)){cancel(s,x,'裝備或技能條件已失效。');return;}
     const targetSide=supportive(skill)?x.side:sideOf(x.side);
     let target=member(s,targetSide,x.targetId);
     if(!target||!legalTarget(s,actor,target,skill)){
@@ -280,7 +298,8 @@ function resolve(s:BattleState,x:Action){
       if(!s[x.side].some(m=>m!==actor&&isActive(m)&&within(m,actor,1))){cancel(s,x,'鄰近沒有可護衛的隊員。');return;}
       actor.guardUntil=s.now+3600;
     }else{
-      const targets=skill.radius===undefined?[target]:[target,...s[targetSide].filter(m=>m!==target&&within(m,target!,skill.radius!)&&legalTarget(s,actor,m,skill)).sort(sorted)];
+      const targets=skill.radius===undefined?[target]:[target,...s[targetSide].filter(m=>m!==target&&within(m,target!,skill.radius!)
+        &&(skill.areaShape!=='COLUMN'||m.column===target!.column)&&legalTarget(s,actor,m,skill)).sort(sorted)];
       for(const t of targets)damage(s,actor,t,targetSide,skill,x,skill.radius===undefined);
     }
     const deltaQ=refresh(s,actor,skill.domain);

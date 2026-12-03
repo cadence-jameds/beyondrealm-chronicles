@@ -29,8 +29,9 @@ export const talents = {
   'still-hymn':{name:'靜歌', domain:'faith:support'}
 } as const satisfies Record<string,{name:string; domain:Domain}>;
 export type TalentId = keyof typeof talents;
-export type Slot = 'HAND_MAIN'|'HAND_OFF'|'BODY';
-export type WeaponDefinition={domain:Domain; range:Range; dmg:number; durationMs:number; accuracyPPM?:number};
+export const equipmentSlots=['HAND_MAIN','HAND_OFF','BODY','ACCESSORY'] as const;
+export type Slot = typeof equipmentSlots[number];
+export type WeaponDefinition={domain:Domain; range:Range; dmg:number; durationMs:number; accuracyPPM?:number; actionName?:string};
 export type EquipmentDefinition={name:string; slots:readonly Slot[]; min?:Partial<Attributes>; weightGrams:number; weapon?:WeaponDefinition; armor?:number; mdef?:number; shield?:{qualityPPM:number; blocksMagic:boolean}};
 export const equipment: Readonly<Record<string,EquipmentDefinition>> = {
   'rust-sword':{name:'旅人短劍',slots:['HAND_MAIN'],weightGrams:1050,weapon:{domain:'weapon:sword_1h',range:'MELEE_ADJACENT',dmg:11,durationMs:1800}},
@@ -38,15 +39,25 @@ export const equipment: Readonly<Record<string,EquipmentDefinition>> = {
   'shortbow':{name:'榛木短弓',slots:['HAND_MAIN','HAND_OFF'],weightGrams:900,weapon:{domain:'weapon:bow',range:'RANGED',dmg:10,durationMs:2400}},
   'broadblade':{name:'闊刃旅劍',slots:['HAND_MAIN','HAND_OFF'],weightGrams:2900,min:{STR:12},weapon:{domain:'weapon:sword_2h',range:'MELEE_ADJACENT',dmg:20,durationMs:3100}},
   'wood-shield':{name:'木紋圓盾',slots:['HAND_OFF'],weightGrams:1700,armor:8,shield:{qualityPPM:0,blocksMagic:false}},
-  'linen-coat':{name:'亞麻護衣',slots:['BODY'],weightGrams:1400,armor:10,mdef:3}
+  'linen-coat':{name:'亞麻護衣',slots:['BODY'],weightGrams:1400,armor:10,mdef:3},
+  // Additive v0.2 prototype gear; same G03 domains and same G05 formulas as v0.1.
+  'thorn-spear':{name:'荊木長槍',slots:['HAND_MAIN','HAND_OFF'],weightGrams:2550,min:{STR:11},weapon:{domain:'weapon:spear',range:'MELEE_REACH',dmg:21,durationMs:2550}},
+  'river-bow':{name:'河灣長弓',slots:['HAND_MAIN','HAND_OFF'],weightGrams:1250,min:{DEX:11},weapon:{domain:'weapon:bow',range:'RANGED',dmg:15,durationMs:2550,accuracyPPM:45_000}},
+  'bronze-shield':{name:'銅緣護盾',slots:['HAND_OFF'],weightGrams:2250,min:{VIT:11},armor:15,shield:{qualityPPM:30_000,blocksMagic:false}},
+  'frost-coat':{name:'霜絨護衣',slots:['BODY'],weightGrams:1750,min:{VIT:11},armor:14,mdef:12},
+  'warden-charm':{name:'守門人吊墜',slots:['ACCESSORY'],weightGrams:160,mdef:9}
 };
 export const fists:WeaponDefinition={domain:'weapon:unarmed',range:'MELEE_ADJACENT',dmg:5,durationMs:1500};
-export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string};
+export type Skill={name:string;domain:Domain;kind:'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD';range:Range;mp:number;power:number;castMs:number;recoveryMs:number;cooldownMs:number;retarget:'NONE'|'RESELECT_AT_RESOLVE';element?:Element;radius?:number;areaShape?:'COLUMN';weapon?:Domain;min?:Partial<Attributes>;minDomain?:number;prior?:string};
 export const skills:Readonly<Record<string,Skill>>={
   'ember':{name:'流火',domain:'magic:fire',kind:'MAGIC',range:'SPELL_REMOTE',mp:4,power:19,castMs:1600,recoveryMs:400,cooldownMs:900,element:'fire',retarget:'RESELECT_AT_RESOLVE'},
   'stone-sweep':{name:'石月迴響',domain:'magic:earth',kind:'MAGIC',range:'SPELL_REMOTE',mp:7,power:13,castMs:2300,recoveryMs:600,cooldownMs:4000,element:'earth',radius:1,retarget:'NONE'},
   'spring':{name:'泉之祈禱',domain:'faith:healing',kind:'HEAL',range:'SPELL_REMOTE',mp:5,power:18,castMs:1300,recoveryMs:450,cooldownMs:800,retarget:'RESELECT_AT_RESOLVE'},
   'shell':{name:'竹籬結界',domain:'magic:barrier',kind:'WARD',range:'SPELL_REMOTE',mp:5,power:12,castMs:1500,recoveryMs:400,cooldownMs:5000,retarget:'NONE'},
   'sword-arc':{name:'圓弧斬',domain:'weapon:sword_1h',kind:'PHYSICAL',range:'MELEE_ADJACENT',mp:1,power:16,castMs:1900,recoveryMs:650,cooldownMs:1800,weapon:'weapon:sword_1h',minDomain:1,retarget:'NONE'},
-  'shield-guard':{name:'持盾掩護',domain:'weapon:shield',kind:'GUARD',range:'SELF',mp:0,power:0,castMs:900,recoveryMs:450,cooldownMs:2400,weapon:'weapon:shield',retarget:'NONE'}
+  'shield-guard':{name:'持盾掩護',domain:'weapon:shield',kind:'GUARD',range:'SELF',mp:0,power:0,castMs:900,recoveryMs:450,cooldownMs:2400,weapon:'weapon:shield',retarget:'NONE'},
+  'gale-cut':{name:'疾風切',domain:'magic:wind',kind:'MAGIC',range:'SPELL_REMOTE',mp:6,power:15,castMs:1450,recoveryMs:500,cooldownMs:2900,element:'wind',radius:2,areaShape:'COLUMN',retarget:'RESELECT_AT_RESOLVE'},
+  'river-mend':{name:'溪泉療癒',domain:'faith:healing',kind:'HEAL',range:'SPELL_REMOTE',mp:8,power:33,castMs:1800,recoveryMs:550,cooldownMs:3000,prior:'spring',retarget:'RESELECT_AT_RESOLVE'},
+  'stone-aegis':{name:'岩脊結界',domain:'magic:barrier',kind:'WARD',range:'SELF',mp:8,power:28,castMs:1950,recoveryMs:450,cooldownMs:6300,prior:'shell',retarget:'NONE'},
+  'piercing-lunge':{name:'穿刺突步',domain:'weapon:spear',kind:'PHYSICAL',range:'MELEE_REACH',mp:3,power:25,castMs:2050,recoveryMs:700,cooldownMs:3000,weapon:'weapon:spear',minDomain:1,retarget:'RESELECT_AT_RESOLVE'}
 };

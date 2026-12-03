@@ -1,12 +1,16 @@
-import {commandRequestHash,deriveEventId,eventFingerprint,isMachineId,type Timeline,type TimelineCommand,type EventEnvelope,type TerminalEvent,type ControlAudit} from '../kernel';
+import {commandRequestHash,deriveEventId,eventFingerprint,isMachineId,validateCommandIdentity,validateEventEnvelope,compareEvent,type Timeline,type TimelineCommand,type EventEnvelope,type TerminalEvent,type ControlAudit} from '../kernel';
 import {data,emptySnapshot,hashFields,makeRow,object,StorageFault,type DataObject,type PrototypeContract,type Row,type Snapshot,type StoreName} from '../storage';
 import {CONTENT,ITEMS} from './content';
 import {registry,VERSION_RULE} from './simulation';
 import {validateGame,type Game} from './town';
+import {NEW_CONTENT,isTown} from './world';
+import {regionGraph} from '../expedition';
 import type {BattleState,Character} from '../rules';
-const SCHEMA='record-v1-prototype';
+const OLD_SCHEMA='record-v1-prototype', SCHEMA='record-v2-prototype';
+const baseWorldFields=['saveId','seed','portraits','formation','tactic','stock','stockVersion','offers','facts','evidence'];
+const optionalWorldFields=['townId','residences','journey','tacticConfig','memories'];
 const fail=(why:string):never=>{throw new StorageFault('INVALID_PROTOTYPE_CHECKPOINT',why);};
-const versionPins={rulesetVersion:VERSION_RULE,contentVersion:CONTENT,rngVersion:'xoshiro128ss-v1',canonicalStateHashVersion:'canonical-state-v1',saveSchemaVersion:SCHEMA};
+const versionPins={rulesetVersion:VERSION_RULE,contentVersion:NEW_CONTENT,rngVersion:'xoshiro128ss-v1',canonicalStateHashVersion:'canonical-state-v1',saveSchemaVersion:SCHEMA};
 const row=<K extends StoreName>(s:Snapshot,k:K,saveId:string,kind:string,id:string,value:unknown)=>{
  data(value);if(!object(value))throw Error('INVALID_ROW_DATA');s[k].push(makeRow(k,saveId,kind,id,value as DataObject,SCHEMA));
 };
@@ -56,7 +60,7 @@ export function decode(s:Snapshot):Timeline<Game>{
   receipts:keyed(s.receipts.filter(r=>r.recordKind==='prototype-receipt'),wrapped<Game["receipts"][string]>),active:active?wrapped(active):null,battle,logs:current?wrapped(current):[],archive,
   settlement:latest?{...wrapped<Omit<Game['archive'][number],'logs'>>(latest),logs:archive.find(a=>a.expeditionId===latest.recordId)?.logs??[]}:null};
  return {...(clock as unknown as Omit<Timeline<Game>,'domain'|'pendingEvents'|'terminalEvents'|'commands'|'controlAudits'>),domain:g,
-  pendingEvents:s.pendingEvents.map(wrapped<EventEnvelope>).sort((a,b)=>a.dueSimMs-b.dueSimMs||a.phase-b.phase||(a.sourceId<b.sourceId?-1:a.sourceId>b.sourceId?1:0)||a.sourceOrdinal-b.sourceOrdinal),
+  pendingEvents:s.pendingEvents.map(wrapped<EventEnvelope>).sort(compareEvent),
   terminalEvents:s.receipts.filter(r=>r.recordKind==='prototype-terminal').map(wrapped<TerminalEvent>),
   commands:s.commands.filter(r=>r.recordKind==='prototype-command').map(wrapped<TimelineCommand>).sort((a,b)=>a.commandSequence-b.commandSequence),
   controlAudits:s.commands.filter(r=>r.recordKind==='prototype-audit').map(wrapped<ControlAudit>)};
@@ -70,8 +74,10 @@ const kinds:Record<StoreName,readonly string[]>={
 const exact=(d:object,fields:string[])=>Object.keys(d).length===fields.length&&fields.every(k=>Object.hasOwn(d,k));
 export const contract:PrototypeContract={
  validateRow(store,row){
-  if(row.recordSchemaVersion!==SCHEMA||!kinds[store].includes(row.recordKind))fail('不認得此筆原型資料');
-  if(store==='worldState'){if(!exact(row.data,['saveId','seed','portraits','formation','tactic','stock','stockVersion','offers','facts','evidence']))fail('世界狀態欄位');}
+  if(![OLD_SCHEMA,SCHEMA].includes(row.recordSchemaVersion)||!kinds[store].includes(row.recordKind))fail('不認得此筆原型資料');
+  if(store==='worldState'){
+   if(row.recordSchemaVersion===OLD_SCHEMA?!exact(row.data,baseWorldFields):!baseWorldFields.every(k=>Object.hasOwn(row.data,k))||Object.keys(row.data).some(k=>!baseWorldFields.includes(k)&&!optionalWorldFields.includes(k)))fail('世界狀態欄位');
+  }
   else if(store==='wallets'){if(!exact(row.data,['gold'])||!Number.isSafeInteger(row.data.gold))fail('錢包欄位');}
   else if(store!=='manifest'&&!exact(row.data,row.recordKind==='prototype-archive'?['value','index']:['value']))fail('原型欄位未登錄');
   if(store==='characters'||store==='items'||store==='townJobs'||row.recordKind==='prototype-receipt'||row.recordKind==='prototype-battle'){
@@ -79,7 +85,9 @@ export const contract:PrototypeContract={
   }
  },
  validateSnapshot(s){
-  const m=s.manifest[0]!.data;for(const [k,v] of Object.entries(versionPins))if(m[k]!==v)fail('原型版本不相容');
+  const m=s.manifest[0]!.data,old=m.saveSchemaVersion===OLD_SCHEMA;
+  for(const [k,v] of Object.entries(versionPins))if(m[k]!== (old&&k==='saveSchemaVersion'?OLD_SCHEMA:old&&k==='contentVersion'?CONTENT:v))fail('原型版本不相容');
+  if(Object.values(s).some(rows=>rows.some(r=>r.recordSchemaVersion!==m.saveSchemaVersion)))fail('不同版本的 checkpoint 不可混用');
   const t=decode(s),g=t.domain;
   if(g.saveId!==t.saveId||typeof g.seed!=='string'||!/^[0-9a-f]{64}$/.test(g.seed)||t.wpMode!=='DISABLED')fail('世界或版本設定非法');
   if(!Number.isSafeInteger(t.trustedWallUtcMs)||!Number.isSafeInteger(t.nextCommandSequence)||!Number.isSafeInteger(t.nextControlSequence))fail('時鐘狀態非法');
@@ -89,12 +97,25 @@ export const contract:PrototypeContract={
   for(const e of t.pendingEvents){
    const def=registry.events[e.eventType];
    if(!def||e.rulesetVersion!==registry.rulesetVersion||e.phase!==def.phase||e.payloadSchemaVersion!==def.payloadSchemaVersion||!def.acceptsPayload(e.payload)||e.dueSimMs<t.simCursorMs||e.eventId!==deriveEventId(t.saveId,e.sourceId,e.sourceOrdinal,e.eventType)||ids.has(e.eventId))fail('未登錄、重複或過期事件');
+   if(!old)validateEventEnvelope(t.saveId,e,registry,t.wpMode);
    eventFingerprint(e);ids.add(e.eventId);
   }
   for(const c of t.commands){
    const def=registry.commands[c.intentType];
    if(!def||c.argsSchemaVersion!==def.argsSchemaVersion||!def.acceptsArgs(c.args)||!isMachineId(c.intentId)||c.requestHash!==commandRequestHash(t.saveId,c.intentId,c.intentType,c.argsSchemaVersion,c.args,c.preconditionVersion)||ordinals.has(c.intentId)||ordinals.has(String(c.commandSequence)))fail('無效或重複的玩家指令');
+   if(!old)validateCommandIdentity(t.saveId,c,registry);
    ordinals.add(c.intentId);ordinals.add(String(c.commandSequence));
+  }
+  if(!old){
+   const terminal=new Set(t.terminalEvents.map(e=>e.eventId));
+   if(terminal.size!==t.terminalEvents.length||t.pendingEvents.some(e=>terminal.has(e.eventId)||e.dueSimMs===t.simCursorMs&&(!t.openTimestamp||t.openTimestamp.lane==='COMMANDS')))fail('時序閉合與事件狀態不一致');
+   const x=g.active,journey=g.journey;
+   if(journey&&!t.pendingEvents.some(e=>e.eventType==='town-arrive'&&e.sourceId===journey.id&&e.dueSimMs===journey.arrivesAt))fail('旅行缺少耐久抵達事件');
+   if(x){const region=regionGraph(x.plan.dungeonId);
+    if(x.plan.regionId&&x.plan.regionId!==x.plan.dungeonId||x.plan.contentVersion!==region.contentVersion||x.plan.originTownId&&!isTown(x.plan.originTownId)||x.plan.outboundNodes.some(n=>!region.nodes.some(v=>v.id===n)))fail('遠征舊版路線保護或內容釘選不符');
+    if(g.battle){if(!x.activeEncounter||g.battle.id!==x.activeEncounter.id||g.battle.dueAt===null||!t.pendingEvents.some(e=>e.eventType==='battle-due'&&e.sourceId===g.battle!.id&&e.dueSimMs===g.battle!.dueAt))fail('在途交戰權威不一致');}
+    else if(x.nextDueMs!==null&&!t.pendingEvents.some(e=>e.eventType==='expedition-due'&&e.sourceId===x.plan.expeditionId&&e.dueSimMs===x.nextDueMs))fail('遠征缺少下個行動');
+   }else if(g.battle)fail('找不到戰鬥的遠征來源');
   }
   for(const it of Object.values(g.items)){
    if(ITEMS[it.definition]?.kind==='gear'&&it.quantity!==1)fail('裝備堆疊錯誤');

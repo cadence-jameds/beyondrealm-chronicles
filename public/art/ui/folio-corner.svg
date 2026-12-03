@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" aria-hidden="true"><defs><linearGradient id="leaf" x2=".9" y2="1"><stop stop-color="#9eaa72"/><stop offset="1" stop-color="#6d8b62"/></linearGradient><radialGradient id="petal"><stop stop-color="#f4e6cc"/><stop offset="1" stop-color="#d4a09b"/></radialGradient></defs>
+<path d="M3 78c15-1 26-11 30-28C40 20 52 12 96 9m-58 42c8-12 19-15 34-16M31 61C20 59 13 49 12 42m46-26c-8 0-12-6-14-12m35 6c9 3 18 9 21 18" fill="none" stroke="#8c734c" stroke-width="1.2" stroke-linecap="round"/>
+<g fill="url(#leaf)" stroke="#738052" stroke-width=".65">
+<path d="M32 48q-11-4-13-23 14 3 15 20zM44 28q-1-13 11-21 0 10-9 21zM56 19q-2-14 14-17-2 9-12 17zM79 10q12-9 24-3-8 7-22 5zM100 28q-13-2-16-13 13 2 16 13zM47 42q6-15 17-13-2 11-17 14zM21 63q-18 1-20-7 14-4 21 4zM24 71q-6 12-17 12 3-10 14-13zM39 55q9 2 12 13-10-3-12-11z"/></g>
+<g fill="url(#petal)" stroke="#ba8c81" stroke-width=".7">
+<path d="M12 42c-7 3-10-5-5-8q-6-6 1-9 3-2 5 4 5-6 9-2 4 4-2 6 6 3 1 8-4 4-8-1z"/><path d="M70 35q-6-3-2-8 4-4 7 2 4-5 8-1 4 5-3 8 4 5-2 7-4 1-4-5-5 4-7 1z"/></g>
+<circle cx="14" cy="34" r="2.5" fill="#b38a49"/><circle cx="75" cy="35" r="2.2" fill="#b38a49"/>
+</svg>

@@ -9,12 +9,21 @@ export { makeRow, deriveIndexes, validateShape, type PrototypeContract } from '.
 export { exportBackup, hashFields, parseBackup, semanticHash, verifyHashes, type StagedBackup } from './backup';
 export { admitClock, requestHash, type AdmitClock, type CommandIntent } from './inbox';
 
+export interface SchemaUpgradeInfo {
+  readonly saveId:string;
+  readonly fromSchemaVersion:string;
+  readonly toSchemaVersion:string;
+  readonly priorCommitVersion:number;
+  readonly priorIntegrityHash:string;
+}
 export interface OpenOptions {
   profile:Profile;
   /** Required for prototype; fixture always has a separate registered contract. */
   prototype?:PrototypeContract;
   /** Additional mandatory verification for pins or content not covered by structural guards. */
   validateSnapshot?:Guard;
+  /** Durably retain the exact pre-upgrade backup before changing an existing schema. */
+  protectSchemaUpgrade?: (bytes:Uint8Array, info:SchemaUpgradeInfo)=>Promise<void>;
 }
 export interface CommitOptions {
   saveId:string;
@@ -141,7 +150,7 @@ async function openDatabase(profile:Profile, factory:IDBFactory):Promise<IDBData
   });
 }
 export async function openSaveStore(options:OpenOptions):Promise<SaveStore> {
-  const {profile, prototype,validateSnapshot}=options;
+  const {profile, prototype,validateSnapshot,protectSchemaUpgrade}=options;
   if(profile!==FIXTURE_PROFILE && profile!==PROTOTYPE_PROFILE)return fail('SCHEMA_NOT_REGISTERED','Unknown database profile');
   if((profile===PROTOTYPE_PROFILE)!==Boolean(prototype))return fail('SCHEMA_NOT_REGISTERED','Prototype and fixture contracts must be explicitly separated');
   const factory=globalThis.indexedDB;
@@ -184,6 +193,21 @@ export async function openSaveStore(options:OpenOptions):Promise<SaveStore> {
     validation(input,saveId,restoration?undefined:old);
     guard?.(input,old);
     const next=prependHashes(input,prototype);
+    if(!restoration && old){
+      const from=old.manifest[0]!.data.saveSchemaVersion, to=next.manifest[0]!.data.saveSchemaVersion;
+      if(from!==to){
+        const oldHash=old.manifest[0]!.data.checkpointIntegrityHash;
+        if(typeof from!=='string'||typeof to!=='string'||typeof oldHash!=='string'||!protectSchemaUpgrade||expected===null)
+          return fail('SCHEMA_UPGRADE_PROTECTION_REQUIRED','A schema change requires an intact protected pre-upgrade backup');
+        // This callback runs before the authoritative transaction. If backup persistence
+        // fails, neither the CAS transaction nor edits to current authority can start.
+        try {
+          await protectSchemaUpgrade(exportBackup(old,prototype),Object.freeze({saveId,fromSchemaVersion:from,toSchemaVersion:to,priorCommitVersion:expected,priorIntegrityHash:oldHash}));
+        } catch(error) {
+          throw new StorageFault('SCHEMA_UPGRADE_BACKUP_FAILED','Unable to protect the original checkpoint; no upgrade was applied',{cause:error});
+        }
+      }
+    }
     const tx=transaction(db,'readwrite'), finished=end(tx);
     void finished.catch(()=>{});
     try {

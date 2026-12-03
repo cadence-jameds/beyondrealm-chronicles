@@ -1,4 +1,4 @@
-import {attributeKeys,domains,equipment,skills,talents,weaponDomains,RULES_VERSION} from './catalog';
+import {attributeKeys,domains,equipment,equipmentSlots,skills,talents,weaponDomains,RULES_VERSION} from './catalog';
 import type {Attribute,Attributes,Domain,Element,EquipmentDefinition,Slot,TalentId} from './catalog';
 import {INV_G_Q,PROTOTYPE_PROFICIENCY_TABLE_SHA256} from './proficiency-table';
 import {deriveRng,sampleRange} from '../kernel/rng';
@@ -139,7 +139,7 @@ export function equip(c:Character,itemId:string):Character{
   const item=equipment[itemId]!;
   const removed=new Set(item.slots.flatMap(k=>c.equipped[k]===undefined?[]:[c.equipped[k]]));
   const equipped:Character['equipped']={};
-  for(const slot of ['HAND_MAIN','HAND_OFF','BODY'] as const){const old=c.equipped[slot];if(old&&!removed.has(old))equipped[slot]=old;}
+  for(const slot of equipmentSlots){const old=c.equipped[slot];if(old&&!removed.has(old))equipped[slot]=old;}
   for(const slot of item.slots)equipped[slot]=itemId;
   return {...c,equipped};
 }
@@ -210,7 +210,7 @@ export function assertCharacterState(c:Character):void{
     c.growth.every((x,n)=>x.level===n+2&&Number.isInteger(x.hp)&&x.hp>=2&&x.hp<=7&&Number.isInteger(x.mp)&&x.mp>=0&&x.mp<=2),'自然成長');
   valid(isNonnegative(c.currentHP)&&c.currentHP<=maxHP(c)&&isNonnegative(c.currentMP)&&c.currentMP<=maxMP(c),'HP／MP');
   valid(Array.isArray(c.learned)&&new Set(c.learned).size===c.learned.length&&c.learned.every(id=>owns(skills,id)),'習得技藝');
-  const slots=['HAND_MAIN','HAND_OFF','BODY'] as const;
+  const slots=equipmentSlots;
   valid(Object.keys(c.equipped).every(slot=>slots.includes(slot as Slot)),'裝備欄');
   for(const slot of slots){
     const item=c.equipped[slot];

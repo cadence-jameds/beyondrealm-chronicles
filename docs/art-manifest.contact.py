@@ -8,7 +8,7 @@ groups=defaultdict(list)
 for asset in json.loads((base/'docs/art-manifest.json').read_text())['assets']:
  groups[asset['category']].append(asset)
 font=lambda n,b=False: ImageFont.truetype(f'DejaVuSerif{"-Bold" if b else ""}.ttf',n)
-sizes={'brand':(1,138,92),'locations':(7,219,106),'portraits':(10,149,126),'monsters':(4,215,125),'items':(10,149,88),'abilities':(10,149,77),'ui':(10,149,58)}
+sizes={'brand':(3,138,92),'locations':(7,219,106),'portraits':(10,149,126),'monsters':(7,219,106),'items':(10,149,88),'abilities':(10,149,77),'ui':(10,149,58)}
 groups_order=['brand','locations','portraits','monsters','items','abilities','ui']
 name={'brand':'Brand','locations':'Town · Services · Mine','portraits':'People',
 'monsters':'Field Guide','items':'Inventory','abilities':'Skills · Attributes · Learning','ui':'Status · Navigation'}

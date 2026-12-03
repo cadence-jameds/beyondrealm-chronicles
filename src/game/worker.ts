@@ -3,13 +3,14 @@ import {exportBackup,openSaveStore,PROTOTYPE_PROFILE,StorageFault,type Snapshot,
 import {contract,decode,encode} from './checkpoint';
 import {SAVE_ID} from './content';
 import {project} from './projection';
+import {previewPlan} from './planning';
 import {ARGS,reducers,registry} from './simulation';
 import {initialGame,type Game} from './town';
 import {createTimeline} from '../kernel';
 import type {UiIntent,UiReply} from '../ui/model';
 import type {Request,Result,Response} from './wire';
 const send=(m:Response)=>self.postMessage(m);
-const db=openSaveStore({profile:PROTOTYPE_PROFILE,prototype:contract});
+const db=openSaveStore({profile:PROTOTYPE_PROFILE,prototype:contract,protectSchemaUpgrade:protect});
 let view:'loading'|'title'|'play'|'error'='loading',latest:Snapshot|undefined;
 let staged:{id:string;backup:StagedBackup}|undefined;
 let sequence=Promise.resolve();
@@ -96,6 +97,7 @@ async function work(r:Request):Promise<Result>{
   const store=await db;latest=await store.read(SAVE_ID);view='title';publish(store.readOnly?'本機存檔目前只能讀取':undefined);
   return null;}
  case 'tick':if(view==='play')await advance(true);return null;
+ case 'preview':{const t=current();return t?previewPlan(t,r.args):{blockedReason:'先開始新遊戲或讀取手札。'};}
  case 'command':return command(r.intent);
  case 'export':{
   const s=await (await db).read(SAVE_ID);if(!s)throw Error('沒有可以匯出的存檔');

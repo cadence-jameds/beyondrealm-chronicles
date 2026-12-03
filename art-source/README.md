@@ -15,3 +15,12 @@ Beyondrealm Chronicles（異界遠征錄）v0.1.0-prototype。來源各為獨立
 點陣母圖由 OpenAI 圖片生成工具製作後以高品質 WebP 保存，執行時小圖由母圖獨立裁切；UI/品牌向量的來源即其手寫 SVG。無下載他人遊戲作品、CDN、API 或網路字體依賴。所有場景中文字、操作按鈕、遊戲資料都必須由遊戲本身呈現。
 
 重建小圖：`python3 art-source/build-assets.py`（Pillow），再執行 `python3 docs/art-manifest.py` 重建摘要及檢查資產。
+
+## v0.2 遠征手札擴充
+- world-map：沒有任何路線、節點、地名或 UI 的水彩地形圖層；真實節點和連線由引擎資料呈現。
+- region-a：果樹草地、垂柳林、古建遺址；region-b：藍河渡口、冷風山脊。各地有獨立繪製素材。
+- towns-v2：垂柳村及渡口鎮（不把舊城變色冒充新居所）。
+- ordinary-a、ordinary-b、bosses-v2：15 種一般遭遇與 5 種地區首領的圖鑑透明插畫。
+- recruits-v2、npcs-v2：八名新傭兵及六名城鎮居民，角色一對一對照；非戰鬥棋子。
+- region-items：五區採集／首領物品資產，個別裁切及透明 WebP。
+- gear-v2 及 abilities-v2：荊木長槍、河灣長弓、銅緣護盾、霜絨護衣、守門人吊墜與 4 張可學新技能圖。

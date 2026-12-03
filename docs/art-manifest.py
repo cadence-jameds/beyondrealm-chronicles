@@ -35,6 +35,7 @@ alt = {
  'monsters/cave-bat':'雙翼張開、長著大耳的暗穴蝙蝠',
  'monsters/nest-beetle':'披覆礦紫層甲的礦巢巨甲蟲',
 }
+alt.update({**{'locations/world-map': '果園、柳林、石造遺跡、渡河與山脊的無字水彩地形底圖', 'locations/meadow': '盛夏果樹與暖黃色草坡', 'locations/willow': '倒映天光的溪流與銀綠老柳', 'locations/ruins': '長滿苔蘚的古老石造遺址', 'locations/ferry': '木渡船繫在河邊石坡與蘆葦之間', 'locations/ridge': '高處裸露的灰岩、山稜和風中野花', 'locations/willow-village': '銀柳遮蔭、帶石井與小屋的垂柳村', 'locations/ferrytown': '有木棧橋、石階和河運市場的渡口鎮'}, **{'monsters/field-hare': '田野野兔', 'monsters/thistle-slime': '薊草史萊姆', 'monsters/crow-scout': '斥候烏鴉', 'monsters/grove-fox': '林間赤狐', 'monsters/sap-sprite': '樹脂精靈', 'monsters/silk-moth': '絲翅蛾', 'monsters/stone-sentry': '石造哨衛', 'monsters/dust-wisp': '浮塵靈', 'monsters/bronze-hound': '青銅獵犬', 'monsters/river-crab': '藍河蟹', 'monsters/reed-serpent': '蘆葦蛇', 'monsters/fog-lantern': '霧燈靈', 'monsters/peak-hawk': '山峰鷹', 'monsters/ice-sprite': '冰晶精靈', 'monsters/shale-goat': '頁岩山羊', 'monsters/hedge-guardian': '樹籬守衛', 'monsters/briar-stag': '荊棘雄鹿', 'monsters/bell-warden': '古鐘守衛', 'monsters/floodback': '洪背巨獸', 'monsters/rime-drake': '霜鱗飛龍'}})
 portrait = {
  'hero':'主角',
  'recruit-ren':'仁',
@@ -47,17 +48,40 @@ portrait = {
  'npc-mentor':'修練導師',
  'npc-clerk':'委託書記',
 }
+portrait.update({
+ 'recruit-ash':'艾許','recruit-iris':'艾莉絲','recruit-rowan':'羅文','recruit-reed':'里德',
+ 'recruit-amber':'安柏','recruit-sorin':'索林','recruit-tess':'泰絲','recruit-bryn':'布林',
+ 'npc-willow-elder':'垂柳村長老','npc-willow-healer':'垂柳村醫師','npc-willow-guide':'垂柳村嚮導',
+ 'npc-ferry-warden':'渡口鎮守衛','npc-ferry-smith':'渡口鎮鐵匠','npc-ferry-mentor':'渡口鎮導師',
+})
 items = {'ash-spear':'白蠟木長槍','broadblade':'闊刃旅劍','sword':'單手劍','shield':'圓盾','bow':'弓','staff':'法杖','potion':'治療藥水',
 'ration':'口糧','bandage':'繃帶','toolkit':'工具箱','copper-ore':'銅礦石','mine-tag':'礦工銘牌','chitin':'甲殼碎片','armor':'布甲'}
+items.update({'meadow-herb':'草甸藥草','willow-resin':'柳脂','ruins-sigil':'遺跡徽記','river-pearl':'河珠','ridge-crystal':'山脊晶簇','thorn-spear':'荊木長槍','river-bow':'河灣長弓','bronze-shield':'銅緣護盾','frost-coat':'霜絨護衣','warden-charm':'守門人吊墜'})
 nodes = {'mine-entry':['mine.n01'],'mine-b1':['mine.n02','mine.n03'],'mine-b2':['mine.n04','mine.n06','mine.n08'],
 'mine-b3':['mine.n05','mine.n07'],'mine-b4':['mine.n10','mine.n11','mine.n12'],
 'lift-broken':['mine.n09'],'lift-repaired':['mine.n09']}
+nodes.update({r:[f'{r}.n{i:02d}' for i in range(1,8)] for r in ('meadow','willow','ruins','ferry','ridge')})
 defaults = {'brand':['標題','首頁'], 'locations':['城鎮','遠征','地圖','結算'],
 'portraits':['招募','名冊','隊形','日誌'], 'monsters':['圖鑑','已遭遇摘要'],
 'items':['物品','交易','結算'], 'abilities':['人物','戰術','整備'], 'ui':['UI 狀態與導航']}
 atlas = {'town':'town','lift-repaired':'lift','mine-entry':'mine','mine-b1':'mine','mine-b2':'mine',
 'mine-b3':'mine','mine-b4':'mine','lift-broken':'mine','recruit':'services','shop':'services',
 'clinic':'services','study':'services','quests':'services','return':'services'}
+atlas.update({
+ 'world-map':'world-map','meadow':'region-a','willow':'region-a','ruins':'region-a',
+ 'ferry':'region-b','ridge':'region-b','willow-village':'towns-v2','ferrytown':'towns-v2',
+ **dict.fromkeys(list(portrait)[10:18],'recruits-v2'),
+ **dict.fromkeys(list(portrait)[18:24],'npcs-v2'),
+ **dict.fromkeys(list("field-hare thistle-slime crow-scout grove-fox sap-sprite silk-moth stone-sentry dust-wisp".split()),'ordinary-a'),
+ **dict.fromkeys(list("bronze-hound river-crab reed-serpent fog-lantern peak-hawk ice-sprite shale-goat".split()),'ordinary-b'),
+ **dict.fromkeys(list("hedge-guardian briar-stag bell-warden floodback rime-drake".split()),'bosses-v2'),
+ **dict.fromkeys(list("meadow-herb willow-resin ruins-sigil river-pearl ridge-crystal".split()),'region-items'),
+})
+atlas.update({
+ **dict.fromkeys('thorn-spear river-bow bronze-shield frost-coat warden-charm'.split(),'gear-v2'),
+ **dict.fromkeys('gale-cut river-mend stone-aegis piercing-lunge'.split(),'abilities-v2'),
+})
+alt.update({'abilities/gale-cut':'疾風切','abilities/river-mend':'溪泉療癒','abilities/stone-aegis':'岩脊結界','abilities/piercing-lunge':'穿刺突步'})
 rows = []
 for f in sorted(root.glob('*/*')):
  if not f.is_file() or f.suffix not in {'.webp','.svg','.png'}:
@@ -99,8 +123,32 @@ for f in sorted(root.glob('*/*')):
  'fallback':'art/brand/compass.svg' if group != 'brand' else None, 'usedOn':defaults[group]}
  rows.append(row)
 assert len(rows)==len({r['assetId'] for r in rows})
-manifest={'version':'v1','assetRoot':'public','sourceSpec':'BRC-GDD-v0.6.1-PROTOTYPE-MASTER','assets':rows}
+manifest={'version':'v2','assetRoot':'public','sourceSpec':'BRC-GDD-v0.6.1-PROTOTYPE-MASTER','assets':rows}
 text=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'
 (base/'docs'/'art-manifest.json').write_text(text,encoding='utf-8')
 (root/'asset-manifest.json').write_text(text,encoding='utf-8')
 print(f'{len(rows)} assets decoded; {sum(i["bytes"] for i in rows):,} bytes.')
+
+# Explicit v0.2 content/runtime binding gate; requires the generated final atlas set.
+if __import__('sys').argv[1:] == ['--verify-v2']:
+ required={
+  'locations': 'world-map meadow willow ruins ferry ridge willow-village ferrytown',
+  'portraits': 'recruit-ash recruit-iris recruit-rowan recruit-reed recruit-amber recruit-sorin recruit-tess recruit-bryn npc-willow-elder npc-willow-healer npc-willow-guide npc-ferry-warden npc-ferry-smith npc-ferry-mentor',
+  'monsters': 'field-hare thistle-slime crow-scout grove-fox sap-sprite silk-moth stone-sentry dust-wisp bronze-hound river-crab reed-serpent fog-lantern peak-hawk ice-sprite shale-goat hedge-guardian briar-stag bell-warden floodback rime-drake',
+  'items': 'meadow-herb willow-resin ruins-sigil river-pearl ridge-crystal thorn-spear river-bow bronze-shield frost-coat warden-charm',
+  'abilities': 'gale-cut river-mend stone-aegis piercing-lunge',
+  'ui': 'folio-corner folio-divider route-seal',
+ }
+ current={i['assetId']:i for i in rows}
+ expected={f'{category}.{slug}' for category,names in required.items() for slug in names.split()}
+ missing=sorted(expected-current.keys())
+ assert not missing, f'Missing v0.2 assets: {missing}'
+ for identifier in expected:
+  a=current[identifier]
+  assert (base/'public'/a['path']).is_file()
+  if a['mime']=='image/webp':
+   assert (base/'art-source'/f"{atlas[a['assetId'].split('.',1)[1]]}.webp").is_file(), a
+ assert len({current[f'locations.{slug}']['sha256'] for slug in required['locations'].split()})==8
+ covered={n for row in rows if isinstance(row['contentId'],list) for n in row['contentId']}
+ assert len(covered)==47, covered
+ print(f'v0.2 coverage: {len(expected)}/{len(expected)} required IDs, 8 distinct new location files, {len(covered)} node references.')

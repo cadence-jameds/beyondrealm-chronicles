@@ -1,4 +1,4 @@
-Beyondrealm Chronicles（異界遠征錄）｜v0.1.0-prototype
+Beyondrealm Chronicles（異界遠征錄）｜v0.2.0-prototype
 
 Windows 10／11 x64
 1. 先對 ZIP 按「全部解壓縮」，不要直接從 ZIP 或解壓縮軟體內開啟檔案。
@@ -13,5 +13,6 @@ Linux x64：執行 ./Beyondrealm-linux-x64 後開相同 localhost 網址。不�
 安裝後可斷開網際網路遊玩。手機瀏覽器需支援 Service Worker、IndexedDB、Web Locks；未支援時不會安全寫入。
 沒有 APK；Windows ZIP 不是 Android 安裝包。首次安裝需要連線。
 Pages、127.0.0.1、不同瀏覽器或無痕模式的存檔是分開的。請透過設定匯出／匯入備份移轉，不能同步合併。
+升級前建議從 v0.1 的設定匯出備份。v0.2 的遊戲進度不能降回 v0.1。
 本原型與 RC2 工程測試及未來正式版分開。備份存在使用者自己的本機。
 本遊戲正規時間為 1:1。首次遠征節點探索與往返通常需要數十分鐘，可關閉並於稍後重新打開，結束後不會自動出征。

@@ -1,4 +1,6 @@
-export type NodeId = `mine.n${string}`;
+export const REGION_IDS = ['mine','meadow','willow','ruins','ferry','ridge'] as const;
+export type RegionId = typeof REGION_IDS[number];
+export type NodeId = `${RegionId}.n${string}`;
 export type Depth = 1 | 2 | 3 | 4;
 export type RoutePreference = 'LEFT' | 'MIDDLE' | 'RIGHT';
 export type Purpose = 'RESOURCE' | 'EXPLORE' | 'CHALLENGE';
@@ -10,10 +12,16 @@ export type Phase = 'DEPARTING' | 'TRAVELING' | 'EXPLORING' | 'ENCOUNTER' | 'EVE
 export type EndReason = 'OBJECTIVE_DONE' | 'MANUAL_RETREAT' | 'PARTY_MEMBER_DOWNED' | 'SUPPLY_SHORTAGE' | 'ROUTE_BLOCKED' | 'RESCUE_TERMINAL' | 'CARGO_FULL' | 'RISK_LIMIT' | 'TIME_LIMIT';
 export type Outcome = 'FULL_SUCCESS' | 'PARTIAL_SUCCESS' | 'FAILED_RETREAT';
 export type Termination = 'RETURNED_SAFE' | 'RETURNED_WITH_INJURIES_OR_LOSS' | 'PROTAGONIST_PROTECTED_RECOVERY';
-export type MonsterId = 'rat' | 'beetle' | 'bat' | 'queen';
+export type MonsterId = 'rat' | 'beetle' | 'bat' | 'queen'
+ | 'field-hare' | 'thistle-slime' | 'crow-scout' | 'hedge-guardian'
+ | 'grove-fox' | 'sap-sprite' | 'silk-moth' | 'briar-stag'
+ | 'stone-sentry' | 'dust-wisp' | 'bronze-hound' | 'bell-warden'
+ | 'river-crab' | 'reed-serpent' | 'fog-lantern' | 'floodback'
+ | 'peak-hawk' | 'ice-sprite' | 'shale-goat' | 'rime-drake';
 export type SupplyId = 'ration' | 'toolkit' | 'bandage' | 'potion';
-export type DropId = 'copper-ore' | 'mine-tag' | 'chitin';
-export type FactId = `${NodeId}:${DiscoveryKind}` | 'ElevatorRepaired' | 'BossFirstDefeated';
+export type DropId = 'copper-ore' | 'mine-tag' | 'chitin' | 'meadow-herb' | 'willow-resin' | 'ruins-sigil' | 'river-pearl' | 'ridge-crystal';
+export type FactId = `${NodeId}:${DiscoveryKind}` | 'ElevatorRepaired' | 'BossFirstDefeated' | `${Exclude<RegionId,'mine'>}:GuardianDefeated`;
+export type TransitLeg = Readonly<{from:string;to:string;ms:number}>;
 export type PlanInput = {
   expeditionId: string; saveId?: string; departureSimMs: number; worldSeed: string; protagonistId: string;
   partyCharacterIds: readonly string[]; targetDepth: Depth; routePreference: RoutePreference;
@@ -23,9 +31,11 @@ export type PlanInput = {
   loadoutSnapshot?: Readonly<Record<string, readonly string[]>>;
   tacticSnapshot?: Readonly<Record<string, readonly string[]>>;
   retreatAtHpPercent?: number; maxExpeditionMs?: number;
+  regionId?: RegionId; originTownId?: string; worldRoute?: readonly string[]; worldLegs?: readonly TransitLeg[]; transitMs?: number;
 };
-export type ExpeditionPlan = Required<PlanInput> & {
-  dungeonId: 'mine'; objectiveId: string; outboundNodes: readonly NodeId[];
+type ExpansionPlanKeys = 'regionId'|'originTownId'|'worldRoute'|'worldLegs'|'transitMs';
+export type ExpeditionPlan = Required<Omit<PlanInput,ExpansionPlanKeys>> & Pick<PlanInput,ExpansionPlanKeys> & {
+  dungeonId: RegionId; objectiveId: string; outboundNodes: readonly NodeId[];
   estimatedTravelMs: number; rulesetVersion: string; contentVersion: string;
   rngVersion: 'xoshiro128ss-v1'; eventSchemaVersion: 1; proficiencyTableVersion: string;
 };
@@ -49,7 +59,7 @@ export type Expedition = {
   nodeVisitId: string | null; remainingNodeExploreMs: number; visit: Visit | null; visitCount: number;
   traveled: readonly NodeId[]; surveyed: readonly NodeId[]; pendingEncounterIds: readonly string[];
   activeEncounter: Encounter | null; resolvedOccurrenceIds: readonly string[];
-  visitedEventAttemptIds: readonly string[]; mechanism: 'CLEAR_WITH_TOOLS' | 'CLEAR_BY_HAND' | 'REPAIR_WITH_TOOLS' | 'REPAIR_ASSISTED' | 'INSPECT' | null;
+  visitedEventAttemptIds: readonly string[]; mechanism: 'CLEAR_WITH_TOOLS' | 'CLEAR_BY_HAND' | 'REPAIR_WITH_TOOLS' | 'REPAIR_ASSISTED' | 'INSPECT' | 'EXAMINE_BELL_WITH_TOOL' | null;
   returnRequested: boolean; returnRequestId: string | null; blockedReason: string | null;
   retreatLocked: boolean; firstDownedCharacterId: string | null; downedAtSimMs: number | null; downedRecords: readonly DownedRecord[];
   abortReason: EndReason | null; endReason: EndReason | null; settlementId: string | null; termination: Termination;
@@ -66,6 +76,7 @@ export type Settlement = {
   expeditionId: string; settlementId: string; termination: Termination; endReason: EndReason;
   outcome: Outcome; elapsedMs: number; partyCharacterIds: readonly string[];
   traveled: readonly NodeId[]; surveyed: readonly NodeId[]; downedRecords: readonly DownedRecord[];
+  regionId?: RegionId; originTownId?: string;
   cargoDisposition: 'RETURN' | 'LOSE_UNPROTECTED'; nextUnresolvedObjectiveIds: readonly string[];
 };
 export type ExpeditionEffect =

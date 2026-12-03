@@ -29,9 +29,10 @@ function server(inject){
  return {origin,set(t){clock=t;},get now(){return clock;}};
 }
 const start=async(s)=>{await new Promise(ok=>s.origin.listen(0,'127.0.0.1',ok));return `http://127.0.0.1:${s.origin.address().port}${prefix}`;};
-const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
+const liveUrl=process.env.BRC_LIVE_URL;
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox'],...(liveUrl&&process.env.HTTPS_PROXY?{proxy:{server:process.env.HTTPS_PROXY,bypass:'127.0.0.1,localhost'}}:{})});
 const normal=server(false),clocked=server(true);
-const url=await start(normal), testUrl=await start(clocked);
+const localUrl=await start(normal), url=liveUrl??localUrl, testUrl=await start(clocked);
 function book(p,route){return p.locator(`[data-route="${route}"]:visible`).first();}
 async function cmd(p,name){
  await p.getByRole('button',{name,exact:true}).first().click();
@@ -41,10 +42,14 @@ async function cmd(p,name){
 async function present(p,name){await p.getByText(name,{exact:false}).first().waitFor({timeout:15000});}
 async function snap(p,name){await p.locator('img').evaluateAll(img=>Promise.all(img.filter(x=>x.getBoundingClientRect().top<innerHeight).map(x=>x.decode().catch(()=>{}))));await p.screenshot({path:path.join(shots,name+'.png'),animations:'disabled'});}
 try{
- const c=await browser.newContext({viewport:{width:1280,height:720}});
+ const c=await browser.newContext({viewport:{width:1280,height:720},ignoreHTTPSErrors:!!liveUrl});
  const p=await c.newPage(),remote=[];
  p.on('request',r=>{if(!r.url().startsWith(url)&&!r.url().startsWith('data:'))remote.push(r.url());});
- await p.goto(url);await present(p,'展開手札');await snap(p,'01-title-desktop');await cmd(p,'展開手札');await present(p,'苔橋鎮');
+ await p.goto(url);
+ const observed=await p.evaluate(async()=>await (await fetch('version.json',{cache:'no-store'})).json());
+ const expected=JSON.parse(await readFile(path.join(root,'version.json'),'utf8'));
+ assert.deepEqual(observed,expected,'public Pages must match the locally packaged version/commit');
+ await present(p,'展開手札');await snap(p,'01-title-desktop');await cmd(p,'展開手札');await present(p,'苔橋鎮');
  await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await snap(p,'02-town-desktop');
@@ -57,7 +62,7 @@ try{
  assert.deepEqual(remote,[]);
  report.push({id:'BR-PWA-DESKTOP',status:'PASS',app:'unmodified production',details:'Complete precache; setOffline; reload/continue, navigate, recruit and see committed roster while disconnected; no outside requests'});
  await c.close();
- const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ const mobile=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,ignoreHTTPSErrors:!!liveUrl});
  const m=await mobile.newPage();await m.goto(url);await cmd(m,'展開手札');await present(m,'苔橋鎮');await snap(m,'05-mobile-town');
  await m.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await mobile.setOffline(true);await m.reload({waitUntil:'load'});await cmd(m,'繼續手札');
@@ -69,15 +74,19 @@ try{
  const e=await test.newPage();const errors=[];
  e.on('pageerror',x=>errors.push(String(x)));await e.goto(testUrl);await cmd(e,'展開手札');await present(e,'苔橋鎮');
  await book(e,'town').click();await book(e,'recruit').click();await cmd(e,'永久招募');await present(e,'已受聘');
- await book(e,'expedition').click();await cmd(e,'確認出發');await present(e,'離開城鎮');
+ await book(e,'town').click();
+ await e.locator('button[data-plan-open]').first().click();
+ await cmd(e,'整備這趟遠征');
+ await cmd(e,'檢視行程與返城');await present(e,'預計返城');
+ await cmd(e,'正式出征');await present(e,'離開城鎮');
  const setClock=async(ms)=>{clocked.set(ms);await e.evaluate(t=>{const channel=new BroadcastChannel('br-test-only-clock');channel.postMessage(t);channel.close();},ms);};
  const original=clocked.now;
  await setClock(original+6*60_000);
- await present(e,'外圍礦道');await snap(e,'07-expedition-before-reopen');
+ await e.getByText('何時能回來？',{exact:true}).waitFor();await snap(e,'07-expedition-before-reopen');
  // Browser reload from same profile, worker starts with later injected authoritatively observed wall clock.
- clocked.set(original+68*60_000);
+ clocked.set(original+3*3600_000);
  await e.reload({waitUntil:'load'});await cmd(e,'繼續手札');
- await present(e,'返城結算');await snap(e,'08-settlement');
+ await present(e,'返城結算');await present(e,'實際返城');await snap(e,'08-settlement');
  await book(e,'journal').click();await present(e,'最近完成的遠征');
  const battleFilter=e.getByLabel('篩選日誌');await battleFilter.selectOption('battle');
  const details=e.locator('details[data-log-id]').first();await details.waitFor();await details.locator('summary').click();

@@ -1,0 +1,16 @@
+{
+  "old": {
+    "name": "Beyondrealm Chronicles",
+    "version": "0.1.0-prototype",
+    "commit": "116270f007fb0733ec89f2917c6701e31e46e5ec",
+    "saveProfile": "isekai-beyondrealm-prototype-v1"
+  },
+  "workerSha256": "7dacb5c3a49423105e4347dc4beec9cb538b8dd8369cdfed982585e9dfe3a838",
+  "browser": "141.0.7390.37",
+  "travelingWall": 1767340801000,
+  "combatWall": 1767341393800,
+  "finalWall": 1767369600000,
+  "travelingHash": "e013f55350899b98f5695cd8547c31b1c23e15ac8dd7480fd8006b02ffc55835",
+  "combatHash": "02c2604f8cf01bac093c7b86d12f624e41e2b8b41ecebd0275578b0d302299b5",
+  "finalHash": "f10196f2b1fa56066150e9823acbc9d06a95863aa50d5360383b887f410fc1f5"
+}
