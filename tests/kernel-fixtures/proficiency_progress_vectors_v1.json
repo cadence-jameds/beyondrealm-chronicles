@@ -1,0 +1,79 @@
+{
+  "note": "multi-level case uses synthetic delta to test carry, no approved multiplier implied",
+  "cases": [
+    {
+      "caseId": "first-action",
+      "levelBefore": 0,
+      "TBefore": 0,
+      "progressBeforeQ": 0,
+      "deltaQ": 1000000,
+      "levelAfter": 0,
+      "TAfter": 0,
+      "progressAfterQ": 1000000,
+      "fixtureOnly": true
+    },
+    {
+      "caseId": "cross-level",
+      "levelBefore": 0,
+      "TBefore": 0,
+      "progressBeforeQ": 7500000,
+      "deltaQ": 1000000,
+      "levelAfter": 1,
+      "TAfter": 1,
+      "progressAfterQ": 500000,
+      "fixtureOnly": true
+    },
+    {
+      "caseId": "multi-level-synthetic",
+      "levelBefore": 0,
+      "TBefore": 0,
+      "progressBeforeQ": 0,
+      "deltaQ": 25000000,
+      "levelAfter": 2,
+      "TAfter": 2,
+      "progressAfterQ": 5450000,
+      "fixtureOnly": true
+    },
+    {
+      "caseId": "max-level",
+      "levelBefore": 19,
+      "TBefore": 19,
+      "progressBeforeQ": 263549999,
+      "deltaQ": 446977,
+      "levelAfter": 20,
+      "TAfter": 20,
+      "progressAfterQ": 0,
+      "fixtureOnly": true
+    },
+    {
+      "caseId": "already-max",
+      "levelBefore": 20,
+      "TBefore": 20,
+      "progressBeforeQ": 0,
+      "deltaQ": 431934,
+      "levelAfter": 20,
+      "TAfter": 20,
+      "progressAfterQ": 0,
+      "fixtureOnly": true
+    },
+    {
+      "caseId": "late-new-domain",
+      "levelBefore": 0,
+      "TBefore": 100,
+      "progressBeforeQ": 0,
+      "deltaQ": 80030,
+      "levelAfter": 0,
+      "TAfter": 100,
+      "progressAfterQ": 80030,
+      "fixtureOnly": true
+    }
+  ],
+  "invalidCases": [
+    "T=421 rejected for this fixture",
+    "negative T",
+    "unknown domain",
+    "level>20",
+    "progressQ>=B_Q(level) in committed non-max state",
+    "nonzero progress at Lv20"
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "status": "REFERENCE_ONLY",
+  "note": "state hashes are serialization unit fixtures, not complete semantic-state hashes",
+  "canonicalCases": [
+    {
+      "caseId": "null",
+      "input": null,
+      "canonicalHex": "00",
+      "domainSeparatedHash": "6171c7d6651660ca03f9c23227d1aca216c4ef3c172c5eb53929a59ae9764815"
+    },
+    {
+      "caseId": "false",
+      "input": false,
+      "canonicalHex": "01",
+      "domainSeparatedHash": "da465ced53ff62b9006b7a168902a80fa177656e0fc31fb78444f81f3e87f775"
+    },
+    {
+      "caseId": "true",
+      "input": true,
+      "canonicalHex": "02",
+      "domainSeparatedHash": "019a1d9b9eb40db47c0395b74c76e538a0b8da052536061f8fb3a19a97799ae6"
+    },
+    {
+      "caseId": "integer",
+      "input": -42,
+      "canonicalHex": "03000000032d3432",
+      "domainSeparatedHash": "a0e944e67e990288fcd3be07d5f3419bd0ae3bc6201323fb9a36ca08f4493c76"
+    },
+    {
+      "caseId": "string-nfc",
+      "input": "é",
+      "canonicalHex": "0400000002c3a9",
+      "domainSeparatedHash": "cbcb8dda2af4a60be97f6dd94db30f2336969bc78f5c904a83e1f4b613e06757"
+    },
+    {
+      "caseId": "bigint",
+      "input": {
+        "fixtureType": "BigInt",
+        "decimal": "9007199254740993"
+      },
+      "canonicalHex": "070000001039303037313939323534373430393933",
+      "domainSeparatedHash": "d1bf7fa8bd81ac3611c2003bde58738932af12b9723a4ff35db99fa085f00b89"
+    },
+    {
+      "caseId": "array",
+      "input": [
+        null,
+        false,
+        true,
+        0,
+        "礦坑"
+      ],
+      "canonicalHex": "05000000050001020300000001300400000006e7a4a6e59d91",
+      "domainSeparatedHash": "92e73d4092f6c15cd79fff3c802c4939f8ad87bfb9240872f1473fe77770da8d"
+    },
+    {
+      "caseId": "object",
+      "input": {
+        "z": 1,
+        "a": "礦坑",
+        "é": 2
+      },
+      "canonicalHex": "06000000030400000001610400000006e7a4a6e59d9104000000017a0300000001310400000002c3a9030000000132",
+      "domainSeparatedHash": "24b7575bcf2d8db97ed85e5c30f037cecc6707769939724637ef3496f70619ca"
+    }
+  ],
+  "eventIdCases": [
+    {
+      "input": [
+        "save.fixture.01",
+        "combat.fixture.01",
+        1,
+        "action.resolved"
+      ],
+      "canonicalHex": "0500000004040000000f736176652e666978747572652e30310400000011636f6d6261742e666978747572652e3031030000000131040000000f616374696f6e2e7265736f6c766564",
+      "eventId": "evt:f33c8334e626c81f1aa82418399430d17e280d5a9cd88581e77e7ed5f4c448ab"
+    },
+    {
+      "input": [
+        "save.fixture.01",
+        "combat.fixture.01",
+        2,
+        "action.resolved"
+      ],
+      "canonicalHex": "0500000004040000000f736176652e666978747572652e30310400000011636f6d6261742e666978747572652e3031030000000132040000000f616374696f6e2e7265736f6c766564",
+      "eventId": "evt:83a72d756088f9ee7abc7c6186069850af4f71b7f6e9410792c34936c25392f8"
+    },
+    {
+      "input": [
+        "save.fixture.01",
+        "explore.fixture.01",
+        1,
+        "route.unlocked"
+      ],
+      "canonicalHex": "0500000004040000000f736176652e666978747572652e303104000000126578706c6f72652e666978747572652e3031030000000131040000000e726f7574652e756e6c6f636b6564",
+      "eventId": "evt:3f8e85a8ad5ff066969e1c2ffe2a38c3eac3b2f6eb389ea6567674ccc1b3b8a7"
+    }
+  ],
+  "invalidCases": [
+    "NFC duplicate object keys",
+    "undefined",
+    "NaN",
+    "Infinity",
+    "noninteger Number",
+    "unpaired surrogate: proposed rejection pending encoding decision"
+  ]
+}

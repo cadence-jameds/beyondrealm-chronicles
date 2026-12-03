@@ -1,0 +1,562 @@
+{
+  "arrayPolicies": {
+    "character": {
+      "innateTalentIds": "ASCII_SET"
+    },
+    "control-audit": {
+      "boundCommandIds": "PRESERVE_COMMAND_SEQUENCE"
+    },
+    "event": {
+      "payload.characterIds": "ASCII_SET"
+    },
+    "fixture-battle": {
+      "participantCharacterIds": "ASCII_SET"
+    },
+    "fixture-expedition": {
+      "partyCharacterIds": "PRESERVE"
+    },
+    "fixture-settlement": {
+      "lostItemIds": "ASCII_SET",
+      "returnedItemIds": "ASCII_SET"
+    },
+    "manifest": {
+      "openTimestamp.lastEventKey": "PRESERVE"
+    },
+    "milestone": {
+      "factRefs": "ASCII_SET",
+      "subjectIds": "ASCII_SET"
+    },
+    "quest": {
+      "evidenceReceiptIds": "ASCII_SET",
+      "objectiveCounts": "OBJECTIVE_ID_SORT"
+    },
+    "quest-evidence": {
+      "itemTransferReceiptIds": "ASCII_SET",
+      "participantCharacterIds": "ASCII_SET",
+      "worldFactIds": "ASCII_SET"
+    },
+    "receipt": {
+      "businessKeyParts": "PRESERVE"
+    },
+    "rng-stream": {
+      "state": "PRESERVE"
+    },
+    "town-job": {
+      "reservedCostReceiptIds": "ASCII_SET"
+    }
+  },
+  "collectionOrder": {
+    "rows": "recordKind first; event rows by EventKey, command rows by commandSequence, other rows by recordId ASCII; arrays classified by schema; set-like IDs ASCII sorted; partyCharacterIds preserve declared order",
+    "storeNames": "ASCII",
+    "unknownFields": "reject; never silently drop"
+  },
+  "excludedEnvelope": [
+    "indexes"
+  ],
+  "recordKinds": {
+    "activity-lock": {
+      "includeFields": [
+        "characterId",
+        "activityKind",
+        "activityId",
+        "acquiredAtSimMs"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "core-proposed",
+      "store": "characters"
+    },
+    "causal-barrier": {
+      "includeFields": [
+        "dueSimMs",
+        "eventId",
+        "reasonCode",
+        "sourceModule"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "core",
+      "store": "worldState"
+    },
+    "character": {
+      "includeFields": [
+        "characterId",
+        "isProtagonist",
+        "speciesId",
+        "characterLevel",
+        "currentExp",
+        "baseAttributes",
+        "unspentAttributePoints",
+        "innateTalentIds",
+        "growthSeed",
+        "hpGrowthTrait",
+        "mpGrowthTrait",
+        "growthRuleVersion",
+        "lifeState",
+        "injuryGrade",
+        "traumaLoad",
+        "currentHP",
+        "currentMP",
+        "contentVersion"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "characters"
+    },
+    "command": {
+      "includeFields": [
+        "commandId",
+        "intentId",
+        "commandSequence",
+        "intentType",
+        "argsSchemaVersion",
+        "args",
+        "effectiveSimMs",
+        "status",
+        "preconditionVersion",
+        "blockedReason",
+        "resultOrReason",
+        "receiptId",
+        "terminalOrderKey",
+        "cancellationAuditId",
+        "requestHash"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [
+        "receivedWallUtcMs"
+      ],
+      "normalize": {
+        "status": {
+          "PROCESSING": "DURABLE_PENDING"
+        }
+      },
+      "status": "test-only",
+      "store": "commands"
+    },
+    "container": {
+      "includeFields": [
+        "containerId",
+        "kind",
+        "version",
+        "ownerId",
+        "expeditionId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "items"
+    },
+    "control-audit": {
+      "includeFields": [
+        "controlId",
+        "controlIntentId",
+        "controlSequence",
+        "requestHash",
+        "observedTargetMs",
+        "outcome",
+        "resultCode",
+        "controlKind",
+        "decisionId",
+        "choice",
+        "fromTrustedWallUtcMs",
+        "observedEndWallUtcMs",
+        "admittedDeltaMs",
+        "boundCommandIds",
+        "targetCommandId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [
+        "receivedWallUtcMs",
+        "observedCursorMs"
+      ],
+      "normalize": {},
+      "status": "core-proposed",
+      "store": "commands"
+    },
+    "event": {
+      "includeFields": [
+        "eventId",
+        "dueSimMs",
+        "phase",
+        "sourceId",
+        "sourceOrdinal",
+        "eventType",
+        "payloadSchemaVersion",
+        "payload",
+        "causationId",
+        "correlationId",
+        "idempotencyKey",
+        "rulesetVersion",
+        "rngStreamId",
+        "sourceRevision"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "pendingEvents"
+    },
+    "event-ledger": {
+      "includeFields": [
+        "eventId",
+        "sourceId",
+        "sourceOrdinal",
+        "envelopeHash",
+        "terminalState",
+        "terminalOrderKey"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "core",
+      "store": "receipts"
+    },
+    "fixture-action": {
+      "includeFields": [
+        "actionId",
+        "battleId",
+        "actorCharacterId",
+        "state",
+        "startedAtSimMs",
+        "dueSimMs",
+        "mpCost",
+        "actionOrdinal",
+        "costReceiptId",
+        "terminalReceiptId",
+        "terminalOrderKey"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "activeExpedition"
+    },
+    "fixture-battle": {
+      "includeFields": [
+        "battleId",
+        "expeditionId",
+        "state",
+        "participantCharacterIds"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "activeExpedition"
+    },
+    "fixture-downed": {
+      "includeFields": [
+        "expeditionId",
+        "characterId",
+        "sourceEventId",
+        "downedAtSimMs",
+        "receiptId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "activeExpedition"
+    },
+    "fixture-expedition": {
+      "includeFields": [
+        "expeditionId",
+        "partyCharacterIds",
+        "expeditionStatus",
+        "retreatLocked",
+        "returnRequested",
+        "departureSimMs",
+        "firstDownedCharacterId",
+        "downedAtSimMs",
+        "settlementId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "activeExpedition"
+    },
+    "fixture-settlement": {
+      "includeFields": [
+        "expeditionId",
+        "settlementId",
+        "elapsedMs",
+        "returnedItemIds",
+        "lostItemIds",
+        "settlementReceiptId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "activeExpedition"
+    },
+    "growth": {
+      "includeFields": [
+        "characterId",
+        "targetLevel",
+        "hpInc",
+        "mpInc",
+        "growthRuleVersion",
+        "sourceReceiptId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "characters"
+    },
+    "item": {
+      "includeFields": [
+        "itemId",
+        "definitionId",
+        "definitionVersion",
+        "quantity",
+        "stackKey",
+        "ownerContainerId",
+        "itemVersion",
+        "sourceOccurrenceId",
+        "sourceItemLineageId",
+        "acquiredAtSimMs"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "items"
+    },
+    "learned": {
+      "includeFields": [
+        "characterId",
+        "abilityId",
+        "learnedAtSimMs",
+        "sourceReceiptId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "characters"
+    },
+    "log": {
+      "includeFields": [],
+      "includeRow": false,
+      "integrityOnlyFields": [
+        "expeditionId",
+        "logOrdinal",
+        "displayText"
+      ],
+      "normalize": {},
+      "status": "display-proposed",
+      "store": "expeditionLogs"
+    },
+    "manifest": {
+      "includeFields": [
+        "saveId",
+        "saveSchemaVersion",
+        "simCursorMs",
+        "admittedTargetSimMs",
+        "worldTimeScaleVersion",
+        "worldSeed",
+        "rulesetVersion",
+        "contentVersion",
+        "rngVersion",
+        "proficiencyTableVersion",
+        "canonicalStateHashVersion",
+        "storageMigrationStatus",
+        "nextCommandSequence",
+        "openTimestamp",
+        "profile",
+        "pendingTimeDecision",
+        "nextControlSequence",
+        "nextTimeDecisionOrdinal",
+        "wpMode"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [
+        "commitVersion",
+        "trustedWallUtcMs",
+        "lastObservedWallUtcMs",
+        "canonicalStateHash",
+        "checkpointIntegrityHash"
+      ],
+      "normalize": {},
+      "status": "core",
+      "store": "manifest"
+    },
+    "milestone": {
+      "includeFields": [
+        "milestoneId",
+        "sourceEventId",
+        "subjectIds",
+        "factRefs"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "chronicleIndex"
+    },
+    "proficiency": {
+      "includeFields": [
+        "characterId",
+        "domainId",
+        "level",
+        "progressQ",
+        "proficiencyTableVersion"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "characters"
+    },
+    "quest": {
+      "includeFields": [
+        "questInstanceId",
+        "questId",
+        "questVersion",
+        "state",
+        "evidenceReceiptIds",
+        "objectiveCounts",
+        "revision",
+        "acceptedAtSimMs",
+        "acceptedOrderKey",
+        "verifiedAtSimMs",
+        "settledAtSimMs",
+        "rewardReceiptId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "quests"
+    },
+    "quest-evidence": {
+      "includeFields": [
+        "evidenceId",
+        "questInstanceId",
+        "objectiveId",
+        "sourceEventId",
+        "sourceModule",
+        "sourceOrderKey",
+        "committedAtSimMs",
+        "participantCharacterIds",
+        "worldFactIds",
+        "itemTransferReceiptIds",
+        "schemaVersion"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "quests"
+    },
+    "receipt": {
+      "includeFields": [
+        "receiptId",
+        "receiptType",
+        "origin",
+        "entityId",
+        "ruleVersion",
+        "committedAtSimMs",
+        "sourceOrderKey",
+        "businessKeyParts",
+        "businessUniqueKey",
+        "payloadHash",
+        "effect"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "test-only",
+      "store": "receipts"
+    },
+    "rng-stream": {
+      "includeFields": [
+        "rngStreamId",
+        "scope",
+        "stableInstanceId",
+        "sequenceDomain",
+        "rngVersion",
+        "state",
+        "drawCounter"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "core",
+      "store": "rngStreams"
+    },
+    "source-ordinal": {
+      "includeFields": [
+        "sourceId",
+        "nextOrdinal"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "core",
+      "store": "pendingEvents"
+    },
+    "town-job": {
+      "includeFields": [
+        "jobId",
+        "serviceId",
+        "startedAtSimMs",
+        "finishAtSimMs",
+        "reservedCostReceiptIds",
+        "state",
+        "ruleVersion",
+        "characterId",
+        "outcomeReceiptId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "townJobs"
+    },
+    "wallet": {
+      "includeFields": [
+        "walletId",
+        "currencyId",
+        "balanceMinorUnits",
+        "revision"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "wallets"
+    },
+    "world-fact": {
+      "includeFields": [
+        "worldFactId",
+        "sourceEventId",
+        "receiptId",
+        "factType",
+        "targetId"
+      ],
+      "includeRow": true,
+      "integrityOnlyFields": [],
+      "normalize": {},
+      "status": "domain-proposed",
+      "store": "worldState"
+    }
+  },
+  "rowEnvelopeSemantic": [
+    "saveId",
+    "recordKind",
+    "recordId",
+    "recordSchemaVersion"
+  ],
+  "status": "REFERENCE_ONLY_PROPOSED_FOR_E01",
+  "unknownRecordPolicy": "FAIL_CLOSED",
+  "version": "semantic-kernel-projection-rc2"
+}

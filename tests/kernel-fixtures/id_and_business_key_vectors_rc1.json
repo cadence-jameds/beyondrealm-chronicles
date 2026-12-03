@@ -1,0 +1,181 @@
+{
+  "cases": [
+    {
+      "canonicalHex": "0500000003040000000f736176652e666978747572652e30310400000007636f6d6d616e6405000000010400000011696e74656e742e666978747572652e3031",
+      "case": "entity-command",
+      "domain": "ISEKAI-ENTITY-ID-V1",
+      "expected": "id:command:182a15dd14c221c5b677861075294b6b72d2d6efe5f5bf69d8135c6ea21ade83",
+      "input": [
+        "save.fixture.01",
+        "command",
+        [
+          "intent.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000003040000000f736176652e666978747572652e3031040000000a726e672d73747265616d05000000040400000006636f6d6261740400000011626174746c652e666978747572652e30310400000003686974040000000f786f736869726f31323873732d7631",
+      "case": "entity-rng-stream",
+      "domain": "ISEKAI-ENTITY-ID-V1",
+      "expected": "id:rng-stream:2a1bd85177d47360d92df26c913750e5fd59cd773a6336f76c92dea770fd759e",
+      "input": [
+        "save.fixture.01",
+        "rng-stream",
+        [
+          "combat",
+          "battle.fixture.01",
+          "hit",
+          "xoshiro128ss-v1"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000003040000000f736176652e666978747572652e303104000000096368617261637465720500000001040000001463616e6469646174652e666978747572652e3031",
+      "case": "entity-character",
+      "domain": "ISEKAI-ENTITY-ID-V1",
+      "expected": "id:character:035f76cbd186e63ee615897ddf496b48c1c2dcdb35c22b76b7010fa412f0a2f8",
+      "input": [
+        "save.fixture.01",
+        "character",
+        [
+          "candidate.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000003040000000f736176652e666978747572652e303104000000046974656d0500000002040000000f64726f702e666978747572652e3031030000000131",
+      "case": "entity-item",
+      "domain": "ISEKAI-ENTITY-ID-V1",
+      "expected": "id:item:9f8308c9a6f1f9d4c6fceffa01a8b4be5c34d696334cda1ab853e52e357ed764",
+      "input": [
+        "save.fixture.01",
+        "item",
+        [
+          "drop.fixture.01",
+          1
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000003040000000f736176652e666978747572652e3031040000000667726f7774680500000002040000000f636861722e666978747572652e3031030000000132",
+      "case": "entity-growth",
+      "domain": "ISEKAI-ENTITY-ID-V1",
+      "expected": "id:growth:d41c0a4afc7cd3754ff9108dd9aca151ab6a7b55326dc85bf70dd61fc6562cad",
+      "input": [
+        "save.fixture.01",
+        "growth",
+        [
+          "char.fixture.01",
+          2
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000002040000000b616374696f6e2d636f73740400000011616374696f6e2e666978747572652e3031",
+      "case": "business-action-cost",
+      "domain": "ISEKAI-BUSINESS-KEY-V1",
+      "expected": "b6e515220b13c519f7cf275814bc47b264036abff7a858ad577bb878d863906f",
+      "input": [
+        "save.fixture.01",
+        [
+          "action-cost",
+          "action.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000002040000000b616374696f6e2d636f73740400000011616374696f6e2e666978747572652e3031",
+      "case": "receipt-action-cost",
+      "domain": "ISEKAI-RECEIPT-ID-V1",
+      "expected": "rcpt:95f1be06d534a46b312bc5bafebbb3eba3a9e7ae2f4a1a4c92f7432d54b46288",
+      "input": [
+        "save.fixture.01",
+        [
+          "action-cost",
+          "action.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000002040000000c71756573742d726577617264040000001071756573742e666978747572652e3031",
+      "case": "business-quest-reward",
+      "domain": "ISEKAI-BUSINESS-KEY-V1",
+      "expected": "3944e200b2087cb24f598dd439ce6d174c5e01d020400fd84edb4e5ca09674c9",
+      "input": [
+        "save.fixture.01",
+        [
+          "quest-reward",
+          "quest.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000002040000000c71756573742d726577617264040000001071756573742e666978747572652e3031",
+      "case": "receipt-quest-reward",
+      "domain": "ISEKAI-RECEIPT-ID-V1",
+      "expected": "rcpt:23ba8bd815dd480534c76c361466eccd82a2e23c67f8f9dd81298d5a3d9ccc6d",
+      "input": [
+        "save.fixture.01",
+        [
+          "quest-reward",
+          "quest.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000002040000000a736574746c656d656e74040000000e6578702e666978747572652e3031",
+      "case": "business-settlement",
+      "domain": "ISEKAI-BUSINESS-KEY-V1",
+      "expected": "7c29cd95e7f0785ab851d77c24a54ec9244f990a7d8af3c7a3094df3eff681e7",
+      "input": [
+        "save.fixture.01",
+        [
+          "settlement",
+          "exp.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000002040000000a736574746c656d656e74040000000e6578702e666978747572652e3031",
+      "case": "receipt-settlement",
+      "domain": "ISEKAI-RECEIPT-ID-V1",
+      "expected": "rcpt:cf768e3d8de904cb8cfc54a0b27e3715ae9c51e643710d48f79410e902c01c70",
+      "input": [
+        "save.fixture.01",
+        [
+          "settlement",
+          "exp.fixture.01"
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000003040000000667726f777468040000000f636861722e666978747572652e3031030000000132",
+      "case": "business-growth",
+      "domain": "ISEKAI-BUSINESS-KEY-V1",
+      "expected": "efddb982680ef3552c7d42c378b535ddf729cb5f399238ffc02f3b1b17bf1a71",
+      "input": [
+        "save.fixture.01",
+        [
+          "growth",
+          "char.fixture.01",
+          2
+        ]
+      ]
+    },
+    {
+      "canonicalHex": "0500000002040000000f736176652e666978747572652e30310500000003040000000667726f777468040000000f636861722e666978747572652e3031030000000132",
+      "case": "receipt-growth",
+      "domain": "ISEKAI-RECEIPT-ID-V1",
+      "expected": "rcpt:51c45dba494380c599c0a52298d5b8354b650ef552451d96dbca4404ac11cbaa",
+      "input": [
+        "save.fixture.01",
+        [
+          "growth",
+          "char.fixture.01",
+          2
+        ]
+      ]
+    }
+  ],
+  "status": "REFERENCE_ONLY"
+}

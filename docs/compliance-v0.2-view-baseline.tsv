@@ -1,0 +1,28 @@
+序	畫面	基準判定	基準證據	本輪可觀察驗收
+01	遊戲首頁與存檔	PARTIAL	01-title-desktop.png；單 slot；BR-PWA-DESKTOP	繼續只在有效時；新建、替換、匯入有警告，能找出存檔狀態
+02	創建主角	PARTIAL	src/game/projection.ts#L19-L25；有限資料	玩家看見主角肖像、背景、合法初始資料，不免費重抽或新加職業鎖
+03	城鎮首頁及服務	PARTIAL	02-town-desktop.png／05-mobile-town.png	醒目出征入口，城鎮不同服務及開放狀態；角色忙碌／世界日是真實資料
+04	傭兵招募	PARTIAL	src/game/projection.ts#L38；BR-PWA-DESKTOP	費用、屬性、兩天賦、職能與限制先看再確認；不同鎮列出真實 offer，不代替付費
+05	隊伍管理	PARTIAL	04-offline-party.png；town-ownership	增減、主角必須出征、忙碌或不能行動者給確切理由，已存配置可重用
+06	人物詳細資料	PARTIAL	src/game/projection.ts#L24-L36	圖像、養成、已學/裝備、個人經歷與團隊記錄分開；傷勢不代替經歷
+07	屬性配點	PARTIAL	rules-growth-profile；src/ui/index.ts	剩餘點數、下次成本和上限可讀；不能負值或免費重洗
+08	裝備與背包	PARTIAL	src/game/projection.ts#L54-L59；town-ownership	城庫／裝備／出征貨物分離；比較、物品數量/重量/來源、明確穿卸，佔用訊息
+09	熟練度	PARTIAL	src/game/projection.ts#L24-L36；rules	看得出熟練等級、下一階段經驗及總級；與已學知識明確分開
+10	技能與學習	PARTIAL	src/game/projection.ts#L52-L53；town-ownership	已學／可學／未滿、來源/缺少的條件/成本/完成時間能讀
+11	己方九宮格編成	PARTIAL	src/ui/index.ts#L74-L82；04-offline-party.png	五人合法換位，拖曳／點選／窄觸控不互卡，遠征中唯讀
+12	自動戰術編輯	PARTIAL	src/game/projection.ts#L65-L66；rules	不限固定優先按鈕；改條件/順序/目標/MP/HP、後備及不耗 RNG 預覽
+13	世界地圖	PARTIAL	03-offline-map.png；06-mobile-offline-map.png	插畫地貌和權威路網分離；可選地點顯示合法行動、前置、時間和整備入口
+14	地下城地圖	PARTIAL	src/game/projection.ts#L67-L72；expedition.lifecycle	各區不同底圖與拓樸，現址/路線/圖例/縮放，未知不洩漏，既有 B1–B4 完整保持
+15	遠征規劃及出征整備	PARTIAL	src/game/projection.ts#L74-L81；BR-WORKER-REAL-CYCLE	城鎮、地圖與待命最後都到同流程，同一 ETA 與合法檢查，簡單與進階、可保留偏好
+16	遠征進行中	PARTIAL	07-expedition-before-reopen.png	當前階段、下個事件/里程、估算返城、HP/MP/負重與原因可追；不展示即時戰場
+17	返程與救援	PARTIAL	expedition.lifecycle seed 44；src/game/projection.ts#L82-L89	一般／救援界面與 ETA、回程路線、位置、時間成因清楚；回城無瞬移
+18	遠征結算	PARTIAL	08-settlement.png；BR-WORKER-REAL-CYCLE	實際返城才展示，成果/耗時/EXP/熟練/得失/受傷/未解，從結算回城可再計畫
+19	商店交易	PARTIAL	src/game/projection.ts#L39-L44；town-ownership	方向、價格、數量、總價、過期、真庫存與貨幣，始終原子、不重複
+20	醫療及休養	PARTIAL	src/game/projection.ts#L45-L51；town-ownership	HP/MP／傷勢分開，費用、完工時間、占用與取消／退款可讀，勿加普通復活
+21	任務	PARTIAL	src/game/projection.ts#L60-L64；expedition.progression	主線／支線、證據政策、交付物品、進度／結算狀態、返城獎勵一次
+22	探索日誌	PARTIAL	09-battle-journal.png；src/game/projection.ts#L89-L97	當前與近20趟，篩選、批次載入；永久資料不被清掉
+23	詳細戰報	PARTIAL	09-battle-journal.png；src/ui/index.ts#L148-L154	按需讀每一戰全部已發生回合，命中／防禦／傷害／HP MP 可定位且不暴露未發生資料
+24	戰術分析	PARTIAL	09-battle-journal.png；src/game/simulation.ts#L136-L156	列選了什麼、跳過的條件與合理替代，不把實際未記錄資料補寫成事實
+25	圖鑑與世界紀事	PARTIAL	src/game/projection.ts#L98	已發現怪物/地點/人物與團隊紀事，未知不洩漏；不開 WP，不做收藏加成
+26	離線補算及恢復	PARTIAL	BR-WORKER-REAL-CYCLE；src/game/projection.ts#L90-L93	承認時段、待處理、狀態與原因、確認/保持暫緩/重新校時，重開續算不加假收益
+27	設定存檔備份匯入匯出	PARTIAL	src/game/worker.ts#L55-L79；storage-browser；10-unzipped-game-offline.png	版本及離線安裝狀態、設定項、備份診斷與 staging，壞檔不覆蓋，禁止正常模式加速
