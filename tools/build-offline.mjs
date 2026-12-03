@@ -28,7 +28,7 @@ const urls=${JSON.stringify(urls)};
 const scope=self.registration.scope;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const c=await caches.open(CACHE);
- await c.addAll(urls.map(x=>new Request(new URL(x,scope),{cache:'reload'})));
+ await c.addAll(['./',...urls.filter(x=>x!=='index.html')].map(x=>new Request(new URL(x,scope),{cache:'reload'})));
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
@@ -40,7 +40,7 @@ self.addEventListener('fetch',event=>{
  if(!u.href.startsWith(scope)||event.request.method!=='GET')return;
  const r=u.href.slice(scope.length).split('?')[0];
  if(event.request.mode==='navigate'){
-  event.respondWith(caches.open(CACHE).then(c=>c.match(new URL('index.html',scope))).then(r=>r||fetch(event.request)));
+  event.respondWith(caches.open(CACHE).then(c=>c.match(new URL('./',scope))).then(r=>r||fetch(event.request)));
  }else if(urls.includes(r)){
   event.respondWith(caches.open(CACHE).then(c=>c.match(new URL(r,scope))).then(v=>v||fetch(event.request)));
  }

@@ -16,6 +16,7 @@ function server(inject){
    const uri=new URL(req.url,'http://127.0.0.1');
    if(!uri.pathname.startsWith(prefix))throw Error('No prefix');
    const sub=decodeURIComponent(uri.pathname.slice(prefix.length))||'index.html';
+   if(uri.pathname===prefix+'index.html'){res.writeHead(301,{location:'./'});res.end();return;}
    if(sub==='sw.js'&&inject){res.writeHead(404);res.end();return;}
    const p=path.resolve(root,sub);if(!p.startsWith(root+path.sep))throw Error('Invalid path');
    let bytes=await readFile(p);
