@@ -578,7 +578,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);root.addEventListener('drop',dragDrop);root.addEventListener('dragend',dragEnd);
  const unsub=port.subscribe(next=>{
   if(!alive)return;
-  const wasTrip=!!model.trip;
+  const wasTrip=!!model.trip, previousSettlementId=model.settlement?.id;
   model=next;
   for(const receipt of next.commandResults??[])if(receipt.status!=='pending'){
    for(const [key,id] of unconfirmed)if(id===receipt.intentId){
@@ -587,9 +587,10 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   }
   let transition=false;
   if(next.phase==='play'&&previousPhase!=='play'){route=next.trip?'expedition':'town';transition=true;if(!next.worldMap&&next.dungeonMap)mapMode='dungeon';}
-  if(next.phase==='play'&&previousPhase==='play'&&(!!next.trip!==wasTrip)&&(next.trip||next.settlement)){
+  if(next.phase==='play'&&previousPhase==='play'&&!!next.trip!==wasTrip){
    if(next.trip&&route==='plan'&&destination)localStorageSafe('br-plan-draft-v2:'+destination,JSON.stringify(planDraft));
-   route='expedition';transition=true;
+   const newlySettled=!!next.settlement&&next.settlement.id!==previousSettlementId;
+   route=next.trip||newlySettled?'expedition':'town';transition=true;
   }
   previousPhase=next.phase;
   render(transition&&!draft?.form);
