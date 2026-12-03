@@ -57,10 +57,25 @@ try {
   await page.getByRole('button',{name:'更多',exact:true}).tap();
   await content.locator('[data-route=chronicle]').tap();await fit('chronicle');
   await nav('town');await content.locator('[data-plan-open]').first().tap();await fit('plan-destination');
-  await content.getByRole('button',{name:'整備這趟遠征',exact:true}).first().tap();
+  const mine=content.locator('.br-destination').filter({has:page.getByRole('heading',{name:'邊境廢棄礦坑',exact:true})});
+  await mine.getByRole('button',{name:'整備這趟遠征',exact:true}).tap();
   await content.locator('[data-plan-preset=RESOURCE]').tap();await fit('prep');
+  const floors=content.getByRole('group',{name:'探索深度'});
+  await floors.getByRole('button',{name:'B2',exact:true}).tap();
+  const b2=await floors.getByRole('button',{name:'B2',pressed:true}).elementHandle();
+  assert(b2);
+  await content.getByText('預計返城',{exact:true}).waitFor();
+  if(width===390){
+   // Two real clock ticks. The same control remains mounted while the party is still at town.
+   await new Promise(resolve=>setTimeout(resolve,2900));
+   assert(await b2.evaluate(button=>button.isConnected&&button.getAttribute('aria-pressed')==='true'));
+  }
   await snap('plan-prep');await content.getByRole('button',{name:'檢視行程與返城',exact:true}).tap();
   await content.getByText('預計返城',{exact:true}).waitFor();
+  await content.locator('.br-plan-route-review').getByText('B2',{exact:true}).waitFor();
+  await content.getByRole('button',{name:'回到整備設定',exact:true}).tap();
+  await floors.getByRole('button',{name:'B2',pressed:true}).waitFor();
+  await content.getByRole('button',{name:'檢視行程與返城',exact:true}).tap();
   await page.waitForFunction(()=> {
    const f=document.querySelector('.br-plan-footer.is-final'), n=document.querySelector('.br-main-nav');
    return f&&n&&Math.abs(f.getBoundingClientRect().bottom-n.getBoundingClientRect().top)<1;

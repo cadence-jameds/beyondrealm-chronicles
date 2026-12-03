@@ -83,7 +83,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  let draft: { action: UiAction; id: string; title: string; form?: HTMLDialogElement; returnFocus?: HTMLElement } | undefined;
  const desktopMedia=window.matchMedia('(min-width: 721px)');
  let teamExpanded:boolean|undefined;
- let alive=true;
+ let alive=true, shownMarkup='';
  const unconfirmed = new Map<string,string>();
  function intentKey(type:string,args:UiArgs):string {
   const normalize=(v:UiValue):UiValue=>Array.isArray(v)?v.map(normalize):v!==null&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,value])=>[k,normalize(value)])):v;
@@ -239,9 +239,9 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    (p.uncertainty?`<p class="br-caption">${esc(p.uncertainty)}</p>`:'')+
    (p.blockedReason?`<p class="br-warning" role="status">${esc(p.blockedReason)}</p>`:'');
  }
- function selectorFields(list:readonly UiField[],all:boolean):string {
-  const filtered=all?list:list.filter(f=>['purpose','depth'].includes(f.key));
-  return fields(filtered,true);
+ function depthButtons(field:UiField|undefined):string {
+  if(field?.kind!=='select')return '';
+  return `<div class="br-plan-depth" role="group" aria-label="${esc(field.label)}"><span>${esc(field.label)}</span><div class="br-depth-choices">${field.options.map(o=>`<button type="button" data-plan-depth="${esc(o.value)}" data-focus-key="depth:${esc(o.value)}" aria-pressed="${o.value===field.value}">${esc(o.label)}</button>`).join('')}</div></div>`;
  }
  function setupPage(a:UiAction,bound:ReturnType<typeof bindFields>):string {
   const selected=availableDestinations().find(d=>d.id===destination);
@@ -252,8 +252,8 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const purpose=bound.args.purpose;
   return `<p class="br-plan-location">${icon(selected?.kind??'map')} <b>${esc(selected?.title??'目的地')}</b></p>`+
    `<form class="br-plan-form" data-plan-form novalidate><div class="br-plan-presets" role="group" aria-label="遠征目標">${purposes.map(([id,name,detail])=>`<button type="button" data-plan-preset="${id}" data-focus-key="preset:${id}" aria-pressed="${purpose===id}"><strong>${name}</strong><small>${detail}</small></button>`).join('')}</div>`+
-   `<p class="br-caption">隊員會用身上裝備自動作戰；有人倒下就撤回。</p><div class="br-plan-fields br-plan-depth">${selectorFields(bound.data.filter(f=>f.key==='depth'),true)}</div>`+
-   `<details class="br-plan-advanced" ${planAdvanced?'open':''}><summary>路線、補給與撤退設定</summary><div class="br-plan-fields">${selectorFields(bound.data.filter(f=>!['depth'].includes(f.key)),true)}</div></details></form>`+
+   `<p class="br-caption">隊員會用身上裝備自動作戰；有人倒下就撤回。</p>${depthButtons(bound.data.find(f=>f.key==='depth'))}`+
+   `<details class="br-plan-advanced" ${planAdvanced?'open':''}><summary>路線、補給與撤退設定</summary><div class="br-plan-fields">${fields(bound.data.filter(f=>f.key!=='depth'),true)}</div></details></form>`+
    `<details class="br-plan-roster br-plan-formation" ${planFormation?'open':''}><summary>隨行 ${members.length} 人 · 查看隊伍與裝備</summary><div class="br-plan-member-list">${featured||empty('尚未選定可出征的隊員。')}</div>${equipment.length?`<p class="br-caption">已裝備：${esc(equipment.join('、'))}</p>`:''}${model.formation?formation(model.formation):''}<div class="br-plan-links">${nav('party','編輯隊伍','party')}${model.services?.bag?nav('bag','查看裝備','shop'):''}${model.services?.tactics?nav('tactics','查看戰術','trip'):''}</div></details>`+
    (a.disabledReason?`<p class="br-warning">${esc(a.disabledReason)}。</p>`:'')+
    `<div class="br-plan-footer"><button class="br-subtle" data-plan-step="1">選其他目的地</button><button class="br-button" data-plan-step="3" ${a.disabledReason?'disabled':''}>檢視行程與返城</button></div>`;
@@ -278,7 +278,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(planStep===1||!a||!bound)main= `<h2>要去哪裡？</h2><p class="br-caption">第一次出征可選外圍區域，先熟悉隊伍與返程。</p><div class="br-destination-grid">${list.map(d=>`<article class="br-destination">${localImage(d.image,'','br-destination-art')}<div><span class="br-kicker">${esc(d.badge??d.subtitle??'可探索地點')}</span><h3>${esc(d.title)}</h3><p>${esc(d.description)}</p>${facts(d.facts)}${d.blockedReason?`<p class="br-caption">${esc(d.blockedReason)}</p>`:planButton('整備這趟遠征',d.id)}</div></article>`).join('')||empty('沒有可規劃的目的地。請先回城或取得通行條件。')}</div>${all.length>list.length?'<p class="br-caption br-discovery-hint">'+icon('map')+' 有些路仍藏在手札外。完成鄰近地區的勘查後，再翻閱地圖。</p>':''}`;
   else if(planStep===2)main=`<h2>準備怎麼走？</h2>${setupPage(a,bound)}`;
   else main=`<h2>確認出發計畫</h2>${finishPage(a,bound)}`;
-  return heading('規劃遠征','在出發前知道要走多久、預計何時回來。')+steps+`<div class="br-plan-layout ${planStep===3?'is-review':''}"><section class="br-folio-sheet br-plan-main">${main}</section><aside class="br-folio-sheet br-plan-estimate" aria-label="行程估算"><p class="br-kicker">回程札記</p><h2>行程與返城</h2><div data-plan-estimate>${planEstimate()}</div>${planStep>1&&port.preview?'<button class="br-subtle br-refresh-plan" data-ui="refresh-plan">重新估算</button>':''}</aside></div>`;
+  return heading('規劃遠征','在出發前知道要走多久、預計何時回來。')+steps+`<div class="br-plan-layout ${planStep===3?'is-review':''}"><section class="br-folio-sheet br-plan-main">${main}</section><aside class="br-folio-sheet br-plan-estimate" aria-label="行程估算"><p class="br-kicker">回程札記</p><h2>行程與返城</h2><div data-plan-estimate></div>${planStep>1&&port.preview?'<button class="br-subtle br-refresh-plan" data-ui="refresh-plan">重新估算</button>':''}</aside></div>`;
  }
  function renderEstimate():void {
   if(route!=='plan')return;
@@ -460,7 +460,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   return (notice?`<aside class="br-status is-${cls(noticeState)}" role="status">${esc(notice)}<button data-ui="dismiss" aria-label="關閉通知">×</button></aside>`:'')+
    (recovery?`<section class="br-recovery" aria-label="恢復狀況" ${recovery.busy?'aria-busy="true"':''}><h2>${esc(recovery.title)}</h2><p>${esc(recovery.description)}</p>${facts(recovery.facts)}${actions(recovery.actions)}</section>`:'');
  }
- function render(moveFocus=false):void {
+ function render(moveFocus=false,background=false):void {
   if(!alive)return;
   const a=document.activeElement;
   const key=a instanceof HTMLElement&&root.contains(a)?a.dataset.focusKey:undefined;
@@ -471,10 +471,15 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const activeDialog=draft?.form;
   actionMap=new Map();actionSequence=0;
   root.classList.toggle('br-large',enlarged);root.classList.toggle('br-reduced',reduced);
+  let markup:string;
   if(model.phase==='play'){
-   stage.innerHTML=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests','委託','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
-  } else if(model.phase==='title')stage.innerHTML=`<div class="br-shell">${status()}${title()}</div>`;
-  else stage.innerHTML=`<main id="br-content" class="br-title"><div class="br-title-sheet">${icon('compass')}${heading(model.phase==='loading'?'正在開啟遠征手札':'無法開啟遊戲',model.phaseMessage??(model.phase==='loading'?'正在讀取本機存檔。':'請重新開啟遊戲或檢查瀏覽器儲存設定。'))}${status()}${actions(model.titleActions)}</div></main>`;
+   markup=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests','委託','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
+  } else if(model.phase==='title')markup=`<div class="br-shell">${status()}${title()}</div>`;
+  else markup=`<main id="br-content" class="br-title"><div class="br-title-sheet">${icon('compass')}${heading(model.phase==='loading'?'正在開啟遠征手札':'無法開啟遊戲',model.phaseMessage??(model.phase==='loading'?'正在讀取本機存檔。':'請重新開啟遊戲或檢查瀏覽器儲存設定。'))}${status()}${actions(model.titleActions)}</div></main>`;
+  // Leave the native advanced controls mounted on clock ticks that don't change the setup.
+  if(background&&route==='plan'&&planStep===2&&markup===shownMarkup)return;
+  stage.innerHTML=shownMarkup=markup;
+  if(route==='plan')renderEstimate();
   mobileMeasure.disconnect();
   for (const bar of stage.querySelectorAll('.br-main-nav,.br-plan-footer.is-final'))mobileMeasure.observe(bar);
   for(const d of root.querySelectorAll<HTMLDetailsElement>('details[data-log-id]')) if(open.includes(d.dataset.logId))d.open=true;
@@ -617,6 +622,13 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const b=e.target.closest<HTMLElement>('button');if(!b||!root.contains(b))return;
   const d=b.dataset;
   if(d.planOpen!==undefined){openPlan(d.planOpen||undefined);return;}
+  if(d.planDepth!==undefined){
+   const field=plannerConfig()?.data.find(f=>f.key==='depth');
+   if(field?.kind==='select'&&field.options.some(o=>o.value===d.planDepth)&&field.value!==d.planDepth){
+    planDraft={...planDraft,depth:d.planDepth};render();schedulePlanPreview();
+   }
+   return;
+  }
   if(d.planPreset){
    const depth=plannerConfig()?.data.find(f=>f.key==='depth'&&f.kind==='select');
    planDraft={...planDraft,purpose:d.planPreset,...(depth?.kind==='select'&&d.planPreset==='CHALLENGE'?{depth:depth.options.at(-1)?.value??'1'}:{})};
@@ -719,7 +731,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    route=next.trip||newlySettled?'expedition':'town';transition=true;
   }
   previousPhase=next.phase;
-  render(transition&&!draft?.form);
+  render(transition&&!draft?.form,!transition);
   if(transition)window.scrollTo(0,0);
  });
  render();

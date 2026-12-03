@@ -1,6 +1,6 @@
 {
   "name": "beyondrealm-chronicles",
-  "version": "0.5.0-prototype",
+  "version": "0.5.1-prototype",
   "private": true,
   "type": "module",
   "scripts": {
