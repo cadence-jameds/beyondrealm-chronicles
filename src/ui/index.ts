@@ -513,7 +513,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  function dragEnd():void {draggingSlot=undefined;}
  function updateViewport():void {if(teamExpanded===undefined&&route==='expedition'&&model.trip)render();}
  function currentGraph():UiGraph|undefined {return mapMode==='dungeon'?(regionMapId?model.regionMaps?.[regionMapId]:undefined)??model.dungeonMap:model.worldMap;}
- function move(next:UiRoute):void {if(route!==next){if(next==='shop')shopMode='buy';searchText='';groupFilter='';}route=next;selectedSlot=undefined;render(true);window.scrollTo(0,0);}
+ function move(next:UiRoute):void {if(route!==next){if(next==='shop')shopMode='buy';searchText='';groupFilter='';if(!pending&&noticeState==='good')notice='';}route=next;selectedSlot=undefined;render(true);window.scrollTo(0,0);}
  async function download():Promise<void>{
   if(!port.exportSave||pending)return;
   pending=true;
@@ -636,6 +636,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(next.phase==='play'&&previousPhase==='play'&&!!next.trip!==wasTrip){
    if(next.trip&&route==='plan'&&destination)localStorageSafe('br-plan-draft-v2:'+destination,JSON.stringify(planDraft));
    const newlySettled=!!next.settlement&&next.settlement.id!==previousSettlementId;
+   if(wasTrip&&!next.trip&&noticeState==='good')notice='';
    route=next.trip||newlySettled?'expedition':'town';transition=true;
   }
   previousPhase=next.phase;

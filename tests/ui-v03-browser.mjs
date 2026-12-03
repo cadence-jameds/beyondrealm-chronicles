@@ -48,7 +48,9 @@ try {
  await page.waitForFunction(old=>document.querySelector('.br-market-head strong')?.textContent!==old,next);
  assert(Number(next.replaceAll(',',''))<Number((await silver()).replaceAll(',','')));
  await fit('market overflow');
- await nav('party');await page.getByRole('button',{name:'裝備',exact:true}).click();
+ await nav('party');
+ assert.equal(await page.getByText('已出售城庫物品',{exact:true}).count(),0,'old sale must not cover gear page');
+ await page.getByRole('button',{name:'裝備',exact:true}).click();
  assert(await page.locator('[data-gear-slot]').count()>=3);
  await page.locator('[data-gear-slot]:has-text("未裝備")').first().click();
  await page.getByText('此部位尚未裝備。',{exact:true}).waitFor();
