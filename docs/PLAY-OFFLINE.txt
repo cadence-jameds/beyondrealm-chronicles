@@ -1,4 +1,4 @@
-Beyondrealm Chronicles（異界遠征錄）｜v0.3.1-prototype
+Beyondrealm Chronicles（異界遠征錄）｜v0.3.2-prototype
 
 Windows 10／11 x64
 1. 先對 ZIP 按「全部解壓縮」，不要直接從 ZIP 或解壓縮軟體內開啟檔案。

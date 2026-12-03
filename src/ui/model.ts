@@ -51,10 +51,12 @@ export interface UiLogEntry {
  readonly battleRecap?: BattleJournalView; readonly detail?: readonly string[]; readonly tactics?: readonly string[];
 }
 export interface UiArchive extends UiCard { readonly entries: readonly UiLogEntry[] }
+export interface UiItemStack { readonly title:string; readonly image?:string; readonly quantity:number }
+export interface UiSettlement extends UiCard { readonly returnedItems?:readonly UiItemStack[]; readonly lostItems?:readonly UiItemStack[] }
 export interface UiTrip {
  readonly title: string; readonly status: string; readonly elapsed: string; readonly location: string;
  readonly art?: string; readonly progress?: number; readonly progressLabel?: string; readonly returnReason?: string;
- readonly supply?: readonly UiFact[]; readonly partyIds: readonly string[]; readonly formation?: UiFormation;
+ readonly supply?: readonly UiFact[]; readonly items?: readonly UiItemStack[]; readonly partyIds: readonly string[]; readonly formation?: UiFormation;
  readonly recent: readonly UiLogEntry[]; readonly safeReturn?: UiAction;
  readonly timing?: UiTripTiming;
  readonly returnPath?: readonly string[];
@@ -121,7 +123,7 @@ export interface GameView {
  readonly dungeonMap?: UiGraph;
  readonly prep?: UiPrep;
  readonly trip?: UiTrip;
- readonly settlement?: UiCard;
+ readonly settlement?: UiSettlement;
  readonly archive?: readonly UiArchive[];
  readonly chronicle?: readonly UiCard[];
  readonly recovery?: { readonly title: string; readonly description: string; readonly facts?: readonly UiFact[]; readonly actions?: readonly UiAction[]; readonly busy?: boolean };

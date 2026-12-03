@@ -580,3 +580,15 @@ summary {cursor:pointer;min-height:44px;padding-block:10px;font-weight:670;color
 
 .view-journal .br-filter{white-space:nowrap}
 .view-journal .br-filter select{min-width:0}
+
+/* Item illustrations are eager, laid out at a fixed size, and never cropped. */
+.br-app .br-item-image {width:56px;height:56px;flex:0 0 56px;object-fit:contain;padding:3px;border:1px solid var(--br-pale-rule);border-radius:7px;background:#f5e8cd}
+.br-gear-slots .br-item-image,.br-empty-gear-icon {width:40px;height:40px;flex:0 0 40px}
+.br-empty-gear-icon {display:grid;place-items:center;color:var(--br-quiet);border:1px dashed var(--br-pale-rule);border-radius:7px}
+.br-market-item {grid-template-columns:56px minmax(0,1fr) auto}
+.br-item-stacks,.br-bag-worn ul {list-style:none;margin:0;padding:0}
+.br-item-stacks,.br-bag-worn li>div {display:flex;flex-wrap:wrap;gap:8px}
+.br-item-stacks li,.br-bag-worn li>div>span {display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.br-bag-worn {margin-block:12px;padding:10px 12px;border:1px solid var(--br-pale-rule);border-radius:8px;background:#fff8e9c2}
+.br-bag-worn h2 {margin:0 0 8px;font-size:1.1rem}
+.br-bag-worn li {margin-block:6px}

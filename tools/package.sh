@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${GO:=go}"
-version=0.3.1-prototype
+version=0.3.2-prototype
 output="${1:-../beyondrealm-output}"
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
