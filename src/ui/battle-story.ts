@@ -9,7 +9,11 @@ const isParty=(a:BattleRecapAction,b:BattleJournalView,v:'actor'|'target')=>{
  const label=a[v];return Boolean(label&&b.members.some(m=>m.name===label)&&!b.enemies.some(e=>e.name===label));
 };
 const ending={WON:'獲勝',RETREAT:'撤出戰鬥',PROTECTED_RECOVERY:'進入保護救援',ACTIVE:'交戰中'} as const;
-const relation=(a:BattleRecapAction)=>a.target?(a.target===a.actor?'自己':a.target):'未記錄目標';
+const nameInStory=(name:string,side?:string)=>{
+ const numbered=side==='enemy'?/^(.*) ([1-9][0-9]*)$/.exec(name):null;
+ return numbered?'第 '+numbered[2]+' 隻'+numbered[1]:name;
+};
+const relation=(a:BattleRecapAction)=>a.target?(a.target===a.actor?'自己':nameInStory(a.target,a.targetSide)):'未記錄目標';
 export const battleSeconds=(ms:number)=>Number.isFinite(ms)?(Math.max(ms,0)/1000).toFixed(1)+' 秒':'時間未記錄';
 function extra(a:BattleRecapAction,b:BattleJournalView):string[]{
  return [
@@ -20,7 +24,7 @@ function extra(a:BattleRecapAction,b:BattleJournalView):string[]{
 }
 export function describeMoment(a:BattleRecapAction,b:BattleJournalView):Moment{
  const learned=a.skill??(a.kind==='STARTED'&&a.detail.startsWith('開始')?a.detail.slice(2):a.kind==='RESOLVED'&&a.detail.endsWith('已完成。')?a.detail.slice(0,-4):undefined);
- const actor=a.actor,target=relation(a),weapon=learned??'攻擊',skill=learned?'「'+learned+'」':'攻擊';
+ const actor=nameInStory(a.actor,a.actorSide),target=relation(a),weapon=learned??'攻擊',skill=learned?'「'+learned+'」':'攻擊';
  const ally=isParty(a,b,'actor'), allyTarget=isParty(a,b,'target');
  const tone:BeatTone=allyTarget?'danger':'attack';
  const result=(label:string,tone:BeatTone,text:string,weight=0):Moment=>({id:a.id,at:battleSeconds(a.elapsedMs),label,tone,text,facts:extra(a,b),weight,...(a.tacticTrace?.length?{tactics:a.tacticTrace}:{})});
@@ -108,7 +112,7 @@ export function battleStory(b:BattleJournalView){
   if(moment.label!=='治療'||!a.target||!isParty(a,b,'target'))return moment;
   const hit=b.actions.slice(0,i).reverse().find(x=>a.elapsedMs-x.elapsedMs<=6500&&x.kind==='HIT'&&x.target===a.target&&isParty(x,b,'target')&&(x.damage??0)>0);
   if(!hit)return moment;
-  return {...moment,text:a.target+'剛被'+hit.actor+'打掉 '+hit.damage+' 點生命。'+moment.text};
+  return {...moment,text:a.target+'剛被'+nameInStory(hit.actor,hit.actorSide)+'打掉 '+hit.damage+' 點生命。'+moment.text};
  });
  const last=activity.filter(x=>x.weight>0).at(-1);
  return {outcome:ending[b.outcome],active:b.outcome==='ACTIVE',moments,last,activity,stats,

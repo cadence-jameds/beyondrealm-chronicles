@@ -136,7 +136,12 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    <aside class="br-folio-sheet br-map-details" aria-label="地點情報" tabindex="-1"><p class="br-kicker">旅行指南</p><h2>${esc(label)}</h2>${detail}${cur?'<button class="br-subtle br-mobile-only" data-zoom="map-top">回到地圖</button>':''}</aside></div>`;
  }
  function log(entries:readonly UiLogEntry[],cut=entries.length):string {
-  const visible=entries.slice(0,cut);
+  const closed=new Set(entries.filter(e=>e.battleRecap&&e.battleRecap.outcome!=='ACTIVE').map(e=>e.time));
+  const named=new Set(entries.filter(e=>e.kind==='battle'&&e.id.endsWith(':encounter')).map(e=>e.time));
+  const visible=entries.filter(e=>!(e.kind==='battle'&&(
+    e.text==='隊伍結束交戰。'&&closed.has(e.time)||
+    e.text==='隊伍遭遇魔物，勘查暫停。'&&named.has(e.time)
+  ))).slice(0,cut);
   if(!visible.length)return empty('沒有符合條件的日誌。');
   return `<ol class="br-log">${visible.map(l=>{
    const b=l.battleRecap;

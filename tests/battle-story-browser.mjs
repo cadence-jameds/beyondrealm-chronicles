@@ -86,7 +86,10 @@ try{
  assert(await details.locator('.br-beat').count()>=5);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);
  await shot('03-real-healing-390');
- await p.setViewportSize({width:1280,height:720});await healing.scrollIntoViewIfNeeded();await shot('04-step-timeline-1280');
+ await p.setViewportSize({width:1280,height:720});
+ await healing.waitFor();
+ await healing.evaluate(el=>el.scrollIntoView({block:'center'}));
+ await shot('04-step-timeline-1280');
  assert.deepEqual(errors,[]);
  const report={status:'PASS',committedBattleWhileActive:true,healingLine:line,fullRows:await details.locator('.br-beat').count(),testOnlyClockAndSeed:true};
  await writeFile(path.join(out,'story-browser-results.json'),JSON.stringify(report,null,2)+'\n');console.log(report);
