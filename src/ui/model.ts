@@ -115,7 +115,7 @@ export interface GameView {
  readonly heroPreview?: UiPerson | UiCard;
  readonly worldDay?: string; readonly currency?: string; readonly saveStatus?: string; readonly offlineStatus?: string;
  readonly commandResults?: readonly (UiReply & { readonly intentId: string })[];
- readonly town?: { readonly name: string; readonly lead?: string; readonly art?: string; readonly summary?: readonly UiFact[]; readonly jobs?: readonly UiCard[] };
+ readonly town?: { readonly name: string; readonly identity?: { readonly id: string; readonly tag: string; readonly specialties: readonly { readonly name: string; readonly image: string }[] }; readonly lead?: string; readonly art?: string; readonly summary?: readonly UiFact[]; readonly jobs?: readonly UiCard[] };
  readonly services?: Partial<Record<Service, UiService>>;
  readonly people?: readonly UiPerson[];
  readonly formation?: UiFormation;

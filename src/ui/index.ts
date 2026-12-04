@@ -10,7 +10,7 @@ const major: readonly [UiRoute, string, string][] = [
 const serviceNames: Record<Service, [string, string, string]> = {
  recruit:['永久招募','招募可長期同行的夥伴','party'], shop:['商店','交易裝備及補給','shop'],
  heal:['醫療與休養','照護受傷與疲憊的隊員','heal'], learn:['技能與學習','跨領域修習與培養','learn'],
- quests:['委託','查看證據與交付任務物資','journal'], bag:['本鎮城庫','檢視物資；角色身上的裝備請到隊伍','shop'],
+ quests:['冒險者工會','接取任務、交付物資與領取報酬','journal'], bag:['本鎮城庫','檢視物資；角色身上的裝備請到隊伍','shop'],
  tactics:['戰術編輯','設定隊員自動行動的條件','trip']
 };
 const iconPaths: Readonly<Record<string,string>> = {
@@ -140,19 +140,21 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   }).join('');
   const isMine=mapMode==='dungeon';
   const image=g.image??(!isMine?'./art/locations/world-map.webp':undefined);
+  const isWaypoint=(n:UiGraph['nodes'][number])=>!isMine&&(n.kind==='waypoint'||n.kind==='landmark');
   const marker=(n:UiGraph['nodes'][number],i:number)=>{
    const spot=`left:${x(n.x)*100/w}%;top:${y(n.y)*100/h}%`;
-   if(n.status==='unknown')return `<span class="br-map-point is-unknown" style="${spot}" aria-label="未知地點">?</span>`;
+   if(n.status==='unknown')return `<span class="br-map-point is-unknown ${isWaypoint(n)?'is-transit-dot':''}" style="${spot}" aria-label="未知地點">${isWaypoint(n)?'':'?'}</span>`;
    const kind=n.kind??(n.id==='town'?'town':n.id==='mine'?'dungeon':'waypoint');
-   return `<button class="br-map-point kind-${cls(kind)} is-${cls(n.status)} ${n.current?'is-current':''}" data-node="${i}" data-focus-key="node:${esc(n.id)}" style="${spot}" aria-pressed="${n.id===selectedNode}" aria-label="${esc(n.title+'，'+nodeStates[n.status]+(n.current?'，目前位置':''))}"><i aria-hidden="true">${icon(kind)}</i><span>${esc(n.title)}</span></button>`;
+   return `<button class="br-map-point kind-${cls(kind)} is-${cls(n.status)} ${n.current?'is-current':''} ${isWaypoint(n)?'is-transit-dot':'is-major-marker'}" data-node="${i}" data-focus-key="node:${esc(n.id)}" style="${spot}" aria-pressed="${n.id===selectedNode}" aria-label="${esc(n.title+'，'+nodeStates[n.status]+(n.current?'，目前位置':''))}"><i aria-hidden="true">${isWaypoint(n)?'':icon(kind)}</i>${isWaypoint(n)?'':`<span>${esc(n.title)}</span>`}</button>`;
   };
-  const pocketIndex=`<details class="br-map-index" ${mapIndexOpen?'open':''}><summary>已知地點清單（${known.size}）</summary><div>${g.nodes.map((n,i)=>n.status==='unknown'?'':`<button class="br-subtle" data-node="${i}" aria-pressed="${n.id===selectedNode}">${icon(n.kind??'map')} ${esc(n.title)}</button>`).join('')}</div></details>`;
+  const indexed=(n:UiGraph['nodes'][number])=>n.status!=='unknown'&&!isWaypoint(n);
+  const pocketIndex=`<details class="br-map-index" ${mapIndexOpen?'open':''}><summary>${isMine?'已知地點清單':'已知主要地點'}（${g.nodes.filter(indexed).length}）</summary><div>${g.nodes.map((n,i)=>!indexed(n)?'':`<button class="br-subtle" data-node="${i}" aria-pressed="${n.id===selectedNode}">${icon(n.kind??'map')} ${esc(n.title)}</button>`).join('')}</div></details>`;
   const label=cur?.title??'地點筆記';
   const detail=cur?card({...cur,title:nodeStates[cur.status]??'已知地點'}):current?`<p>隊伍目前在 <strong>${esc(current.title)}</strong>。點選地點，可查閱已知危險、任務及旅行方式。</p>`:empty('從地圖點選已知地點，查看位置、旅程與冒險情報。');
   return `<div class="br-map-layout"><section class="br-map-sheet" aria-label="${esc(g.label??'地圖')}"><div class="br-map-toolbar"><span>${icon('compass')}${esc(g.label??(isMine?'地下城路網':'旅人地圖'))}</span><div><button class="br-map-control" data-zoom="out" aria-label="縮小地圖" ${mapZoom<=1?'disabled':''}>−</button><button class="br-map-control" data-zoom="in" aria-label="放大地圖" ${mapZoom>=2?'disabled':''}>＋</button><button class="br-map-control" data-zoom="home" aria-label="重設地圖比例">重設</button>${current?'<button class="br-map-control" data-zoom="locate">定位隊伍</button>':''}</div></div>
    <div class="br-map-viewport" data-map-viewport tabindex="0" aria-label="可捲動地圖"><div class="br-map ${isMine?'is-dungeon':'is-world'} ${mapZoom>1?'is-zoomed':''}" style="--map-ratio:${w}/${h};--map-scale:${mapZoom};--map-width:${mapZoom*100}%">
    ${localImage(image,'','br-map-image')}<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><g>${lines}</g></svg>${g.nodes.map(marker).join('')}</div></div>
-   <p class="br-map-key"><span>◆ 已知地點</span><span>● 目前位置</span><span>✓ 已完成</span><span>？未知</span><span class="map-route-plan">━ 預定</span><span class="map-route-back">━ 返程</span><span>┄ 捷徑</span></p>${pocketIndex}</section>
+   <p class="br-map-key"><span>◆ 主要地點</span>${isMine?'':'<span>· 途經點</span>'}<span>● 目前位置</span><span>✓ 已完成</span><span>？未知</span><span class="map-route-plan">━ 預定</span><span class="map-route-back">━ 返程</span><span>┄ 捷徑</span></p>${pocketIndex}</section>
    <aside class="br-folio-sheet br-map-details" aria-label="地點情報" tabindex="-1"><p class="br-kicker">旅行指南</p><h2>${esc(label)}</h2>${detail}${cur?'<button class="br-subtle br-mobile-only" data-zoom="map-top">回到地圖</button>':''}</aside></div>`;
  }
  function log(entries:readonly UiLogEntry[],cut=entries.length):string {
@@ -239,9 +241,10 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    (p.uncertainty?`<p class="br-caption">${esc(p.uncertainty)}</p>`:'')+
    (p.blockedReason?`<p class="br-warning" role="status">${esc(p.blockedReason)}</p>`:'');
  }
- function depthButtons(field:UiField|undefined):string {
+ function depthPicker(field:UiField|undefined):string {
   if(field?.kind!=='select')return '';
-  return `<div class="br-plan-depth" role="group" aria-label="${esc(field.label)}"><span>${esc(field.label)}</span><div class="br-depth-choices">${field.options.map(o=>`<button type="button" data-plan-depth="${esc(o.value)}" data-focus-key="depth:${esc(o.value)}" aria-pressed="${o.value===field.value}">${esc(o.label)}</button>`).join('')}</div></div>`;
+  const selected=field.options.find(o=>o.value===field.value)?.label??'選擇';
+  return `<details class="br-plan-depth" data-depth-picker><summary data-focus-key="depth:summary"><span>${esc(field.label)}</span><strong>${esc(selected)}</strong></summary><div class="br-depth-choices" role="group" aria-label="${esc(field.label)}">${field.options.map(o=>`<button type="button" data-plan-depth="${esc(o.value)}" aria-pressed="${o.value===field.value}">${esc(o.label)}</button>`).join('')}</div></details>`;
  }
  function setupPage(a:UiAction,bound:ReturnType<typeof bindFields>):string {
   const selected=availableDestinations().find(d=>d.id===destination);
@@ -252,7 +255,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const purpose=bound.args.purpose;
   return `<p class="br-plan-location">${icon(selected?.kind??'map')} <b>${esc(selected?.title??'目的地')}</b></p>`+
    `<form class="br-plan-form" data-plan-form novalidate><div class="br-plan-presets" role="group" aria-label="遠征目標">${purposes.map(([id,name,detail])=>`<button type="button" data-plan-preset="${id}" data-focus-key="preset:${id}" aria-pressed="${purpose===id}"><strong>${name}</strong><small>${detail}</small></button>`).join('')}</div>`+
-   `<p class="br-caption">隊員會用身上裝備自動作戰；有人倒下就撤回。</p>${depthButtons(bound.data.find(f=>f.key==='depth'))}`+
+   `<p class="br-caption">隊員會用身上裝備自動作戰；有人倒下就撤回。</p>${depthPicker(bound.data.find(f=>f.key==='depth'))}`+
    `<details class="br-plan-advanced" ${planAdvanced?'open':''}><summary>路線、補給與撤退設定</summary><div class="br-plan-fields">${fields(bound.data.filter(f=>f.key!=='depth'),true)}</div></details></form>`+
    `<details class="br-plan-roster br-plan-formation" ${planFormation?'open':''}><summary>隨行 ${members.length} 人 · 查看隊伍與裝備</summary><div class="br-plan-member-list">${featured||empty('尚未選定可出征的隊員。')}</div>${equipment.length?`<p class="br-caption">已裝備：${esc(equipment.join('、'))}</p>`:''}${model.formation?formation(model.formation):''}<div class="br-plan-links">${nav('party','編輯隊伍','party')}${model.services?.bag?nav('bag','查看裝備','shop'):''}${model.services?.tactics?nav('tactics','查看戰術','trip'):''}</div></details>`+
    (a.disabledReason?`<p class="br-warning">${esc(a.disabledReason)}。</p>`:'')+
@@ -315,12 +318,13 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  }
  function town():string {
   const t=model.town;
+  const identity=t?.identity;
   const next=model.trip?'遠征正在進行':model.settlement?'歸來後再出發':'下一趟，從這裡開始';
   const serviceTiles=(Object.entries(serviceNames) as [Service,[string,string,string]][]).filter(([k])=>model.services?.[k]).map(([k,[label,desc,glyph]])=>{
-   const s=model.services?.[k];return `<button class="br-town-tile" data-route="${k}" data-focus-key="tile:${k}">${localImage(s?.image,'','br-town-tile-image')}<div>${icon(glyph)}<strong>${esc(label)}</strong><small>${esc(desc)}</small></div></button>`;
+   const s=model.services?.[k];return `<button class="br-town-tile" data-route="${k}" data-focus-key="tile:${k}">${localImage(s?.image,'','br-town-tile-image')}<div>${icon(glyph)}<strong>${esc((k==='recruit'||k==='shop'||k==='heal'||k==='learn'||k==='quests')?k==='quests'?label:s?.title??label:label)}</strong><small class="br-town-role">${esc(k==='quests'?'接取與交付委託':label)}<span> · ${esc(desc)}</span></small></div></button>`;
   }).join('');
-  return `<section class="br-town-cover">${localImage(t?.art,'城鎮水彩全景','br-town-art')}<div class="br-town-intro"><p class="br-kicker">旅程的起點 · 城鎮</p><h1 id="br-page-title" tabindex="-1">${esc(t?.name??'城鎮')}</h1><p>${esc(t?.lead??'先選目的地，隊伍會自行探索並返城。')}</p><div class="br-town-cta">${model.trip?nav('expedition','打開遠征手札','trip'):model.prep?planButton():''}${nav('map','攤開地圖','map')}</div></div></section>
-   <div class="br-town-content"><section class="br-town-services"><p class="br-kicker">鎮上的熟面孔</p><h2>城鎮服務</h2><div class="br-town-tiles">${serviceTiles||empty('目前沒有可用的城鎮服務。')}</div></section>
+  return `<section class="br-town-cover town-${cls(identity?.id??'')}">${localImage(t?.art,'城鎮水彩全景','br-town-art')}<div class="br-town-intro"><p class="br-kicker">${esc(identity?.tag??'旅程的起點 · 城鎮')}</p><h1 id="br-page-title" tabindex="-1">${esc(t?.name??'城鎮')}</h1><p>${esc(t?.lead??'先選目的地，隊伍會自行探索並返城。')}</p><div class="br-town-cta">${model.trip?nav('expedition','打開遠征手札','trip'):model.prep?planButton():''}${nav('map','攤開地圖','map')}</div></div></section>
+   <div class="br-town-content"><section class="br-town-services"><p class="br-kicker">鎮上的熟面孔</p><h2>城鎮服務</h2>${identity?.specialties.length?`<div class="br-local-goods"><strong>本地特色商品</strong><ul>${identity.specialties.map(item=>`<li>${itemImage(item.image)} ${esc(item.name)}</li>`).join('')}</ul></div>`:''}<div class="br-town-tiles">${serviceTiles||empty('目前沒有可用的城鎮服務。')}</div></section>
    <aside class="br-folio-sheet br-town-note"><p class="br-kicker">給旅人的便箋</p><h2>${next}</h2>${facts(t?.summary)}
    ${!model.trip&&!model.archive?.length?`<ol class="br-first-steps"><li>到招募處找個夥伴，或獨自探索。</li><li>準備乾糧與繃帶，查看隊形。</li><li>規劃遠征，確認預計返城時間後出發。</li></ol>`:''}
    ${t?.jobs?.length?cards(t.jobs,''):empty('目前沒有進行中的療程或學習。')}</aside></div>`;
@@ -462,6 +466,9 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  }
  function render(moveFocus=false,background=false):void {
   if(!alive)return;
+  // Do not detach the popover or its touch target while a background tick arrives.
+  // Explicit navigation and phase transitions still render immediately.
+  if(background&&route==='plan'&&planStep===2&&stage.querySelector('[data-depth-picker][open]'))return;
   const a=document.activeElement;
   const key=a instanceof HTMLElement&&root.contains(a)?a.dataset.focusKey:undefined;
   const fieldValue=a instanceof HTMLInputElement&&root.contains(a)?{value:a.value,invalid:!a.validity.valid,start:a.type==='search'?a.selectionStart:null,end:a.type==='search'?a.selectionEnd:null}:undefined;
@@ -473,7 +480,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   root.classList.toggle('br-large',enlarged);root.classList.toggle('br-reduced',reduced);
   let markup:string;
   if(model.phase==='play'){
-   markup=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests','委託','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
+   markup=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests',model.trip?'任務進度':'冒險者工會','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
   } else if(model.phase==='title')markup=`<div class="br-shell">${status()}${title()}</div>`;
   else markup=`<main id="br-content" class="br-title"><div class="br-title-sheet">${icon('compass')}${heading(model.phase==='loading'?'正在開啟遠征手札':'無法開啟遊戲',model.phaseMessage??(model.phase==='loading'?'正在讀取本機存檔。':'請重新開啟遊戲或檢查瀏覽器儲存設定。'))}${status()}${actions(model.titleActions)}</div></main>`;
   // Leave the native advanced controls mounted on clock ticks that don't change the setup.
@@ -624,8 +631,10 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(d.planOpen!==undefined){openPlan(d.planOpen||undefined);return;}
   if(d.planDepth!==undefined){
    const field=plannerConfig()?.data.find(f=>f.key==='depth');
-   if(field?.kind==='select'&&field.options.some(o=>o.value===d.planDepth)&&field.value!==d.planDepth){
-    planDraft={...planDraft,depth:d.planDepth};render();schedulePlanPreview();
+   if(field?.kind==='select'&&field.options.some(o=>o.value===d.planDepth)){
+    if(field.value!==d.planDepth){planDraft={...planDraft,depth:d.planDepth};render();schedulePlanPreview();}
+    else b.closest<HTMLDetailsElement>('[data-depth-picker]')!.open=false;
+    root.querySelector<HTMLElement>('[data-depth-picker] > summary')?.focus({preventScroll:true});
    }
    return;
   }
@@ -710,6 +719,13 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   }
  }
  desktopMedia.addEventListener('change',updateViewport);
+ const closeDepthOnEscape=(event:KeyboardEvent)=>{
+  if(event.key!=='Escape'||!(event.target instanceof Element))return;
+  const picker=event.target.closest<HTMLDetailsElement>('[data-depth-picker][open]');
+  if(!picker)return;
+  event.preventDefault();picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});
+ };
+ root.addEventListener('keydown',closeDepthOnEscape);
  root.addEventListener('click',click);
  root.addEventListener('change',change);root.addEventListener('input',plannerInput);root.addEventListener('compositionend',plannerInput);
  root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);root.addEventListener('drop',dragDrop);root.addEventListener('dragend',dragEnd);
@@ -735,5 +751,5 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(transition)window.scrollTo(0,0);
  });
  render();
- return ()=>{alive=false;mobileMeasure.disconnect();unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);root.removeEventListener('compositionend',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
+ return ()=>{alive=false;mobileMeasure.disconnect();unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('keydown',closeDepthOnEscape);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);root.removeEventListener('compositionend',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
 }

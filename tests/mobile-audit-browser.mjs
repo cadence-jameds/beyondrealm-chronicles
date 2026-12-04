@@ -39,8 +39,38 @@ try {
   for(const key of ['town','party','map','expedition','journal']){
    await nav(key);await fit(key);await snap(key);
   }
+  await nav('map');
+  const world=content.locator('.br-map.is-world');
+  const transit=world.locator('button.is-transit-dot').first();
+  assert.equal(await world.locator('button.is-transit-dot span').count(),0);
+  assert.equal(await content.locator('.br-map-index button').count(),await world.locator('button.is-major-marker').count());
+  assert.equal(Math.round((await transit.locator('i').boundingBox()).width),7);
+  if(width===390){
+   const tappable=await world.locator('button.is-transit-dot').evaluateAll(nodes=>nodes.findIndex(node=>{
+    const r=node.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('button')===node;
+   }));
+   assert(tappable>=0);
+   const point=world.locator('button.is-transit-dot').nth(tappable);
+   const name=(await point.getAttribute('aria-label')).split('，')[0];
+   await point.tap();
+   await content.locator('.br-map-details').getByRole('heading',{name,exact:true}).waitFor();
+   await content.getByRole('button',{name:'回到地圖',exact:true}).tap();
+   await snap('world-transit-dots');
+  }
+  await nav('town');
+  await content.getByText('初來旅人的集散地',{exact:true}).waitFor();
+  await content.locator('.br-local-goods').getByText('木槍',{exact:true}).waitFor();
+  await content.getByText('艾索的商店',{exact:true}).waitFor();
   for(const key of ['recruit','shop','heal','learn','quests','bag','tactics']){
    await nav('town');await page.locator('.br-town-tile[data-route="'+key+'"]').tap();await fit(key);
+   if(key==='quests'){
+    await content.getByRole('heading',{name:'苔橋鎮冒險者工會',exact:true,level:1}).waitFor();
+    await content.getByRole('heading',{name:'可接取',exact:true}).waitFor();
+    if(width===390){
+     await content.getByRole('button',{name:'接取',exact:true}).first().tap();
+     await content.getByRole('heading',{name:'進行中',exact:true}).waitFor();
+    }
+   }
    if(key==='shop'){
     await content.getByRole('button',{name:'出售城庫物品',exact:true}).tap();await fit('sell');
     await content.getByRole('button',{name:'向商人購買',exact:true}).tap();await content.locator('.br-market-price button:enabled').first().tap();
@@ -60,21 +90,27 @@ try {
   const mine=content.locator('.br-destination').filter({has:page.getByRole('heading',{name:'邊境廢棄礦坑',exact:true})});
   await mine.getByRole('button',{name:'整備這趟遠征',exact:true}).tap();
   await content.locator('[data-plan-preset=RESOURCE]').tap();await fit('prep');
-  const floors=content.getByRole('group',{name:'探索深度'});
-  await floors.getByRole('button',{name:'B2',exact:true}).tap();
-  const b2=await floors.getByRole('button',{name:'B2',pressed:true}).elementHandle();
+  const picker=content.locator('[data-depth-picker]');
+  const depth=picker.locator('summary');
+  const floors=picker.getByRole('group',{name:'探索深度'});
+  await depth.tap();
+  const b2=await floors.getByRole('button',{name:'B2',exact:true}).elementHandle();
   assert(b2);
   await content.getByText('預計返城',{exact:true}).waitFor();
   if(width===390){
-   // Two real clock ticks. The same control remains mounted while the party is still at town.
-   await new Promise(resolve=>setTimeout(resolve,2900));
-   assert(await b2.evaluate(button=>button.isConnected&&button.getAttribute('aria-pressed')==='true'));
+   // Leave the menu open across real clock ticks and the asynchronous estimate.
+   await new Promise(resolve=>setTimeout(resolve,3500));
+   assert(await b2.evaluate(button=>button.isConnected&&button.closest('details').open));
+   await snap('depth-open');
   }
+  await floors.getByRole('button',{name:'B2',exact:true}).tap();
+  assert.equal(await picker.getAttribute('open'),null);
+  await depth.getByText('B2',{exact:true}).waitFor();
   await snap('plan-prep');await content.getByRole('button',{name:'檢視行程與返城',exact:true}).tap();
   await content.getByText('預計返城',{exact:true}).waitFor();
   await content.locator('.br-plan-route-review').getByText('B2',{exact:true}).waitFor();
   await content.getByRole('button',{name:'回到整備設定',exact:true}).tap();
-  await floors.getByRole('button',{name:'B2',pressed:true}).waitFor();
+  await depth.getByText('B2',{exact:true}).waitFor();
   await content.getByRole('button',{name:'檢視行程與返城',exact:true}).tap();
   await page.waitForFunction(()=> {
    const f=document.querySelector('.br-plan-footer.is-final'), n=document.querySelector('.br-main-nav');

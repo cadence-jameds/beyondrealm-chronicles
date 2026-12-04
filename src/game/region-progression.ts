@@ -35,7 +35,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'從垂草岔徑到野草藥坡能勘查採草點；坡地與薊瓣窪地之間另有可走的一段短路。',
     guardianTip:'田籬守衛會打前列；前排別都放耐力最弱的人。想勘查而非挑戰，先去舊驛瞭望埠。',
     witnessNodeIds:['meadow.n03','meadow.n06'],
-    turnIn:'把曬穗藥草交給苔橋鎮的委託簿。藥師要拿它處理曬場工人磨破的手，不是把草交到取樣點就好。',
+    turnIn:'把曬穗藥草交給苔橋鎮的冒險者工會。藥師要拿它處理曬場工人磨破的手，不是把草交到取樣點就好。',
     materialQuestId:'meadow-material', xp:{ordinaryScale:2,guardianScale:1,firstSurveyPool:600,firstGuardianPool:1000,firstTurnInPool:1200},
   },
   mine: {
@@ -44,7 +44,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'三岔路右側通過排水通道可到舊升降梯；完好後才有通往入口營地的雙向捷徑。',
     guardianTip:'巨甲蟲會重擊前列；別把深入巢穴的補給算成返程也夠，舊升降梯沒修好時尤其如此。',
     witnessNodeIds:['mine.n09','mine.n12'],
-    turnIn:'把兩份銅礦送進苔橋鎮城庫再交給菲伊。鎮上要先試料，不會把在途貨物算成交付。',
+    turnIn:'把兩份銅礦送進苔橋鎮城庫再交給冒險者工會的菲伊。鎮上要先試料，不會把在途貨物算成交付。',
     materialQuestId:'ore', xp:{ordinaryScale:2,guardianScale:1,firstSurveyPool:1100,firstGuardianPool:1900,firstTurnInPool:2200},
   },
   willow: {
@@ -53,7 +53,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'年輪環石記下退讓之路。絲蛾暮廊不直接通到鹿庭，挑戰要經年輪環石繞行；只勘查則可轉往枝端木台。',
     guardianTip:'棘角公鹿的衝鋒來得快，沿路的薄絲夜蛾也能從遠處襲擊；別只看最近的威脅。',
     witnessNodeIds:['willow.n04','willow.n06'],
-    turnIn:'把垂柳樹脂交給槐婆的公告繩委託。棚下的採藥人會用它封籃與止漏。',
+    turnIn:'把垂柳樹脂交給垂柳村冒險者工會的槐婆。棚下的採藥人會用它封籃與止漏。',
     materialQuestId:'willow-material', xp:{ordinaryScale:3,guardianScale:2,firstSurveyPool:1600,firstGuardianPool:2700,firstTurnInPool:3200},
   },
   orchard: {
@@ -62,7 +62,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'蜂籠道到分揀棚不直通。由落果埡繞行，不要把圖上相近的兩個點當成能穿過去。',
     guardianTip:'接枝守護者在母樹旁；路過果樹取樣和挑戰守護者是兩件事，按這趟目標分配補給。',
     witnessNodeIds:['orchard.n04','orchard.n06'],
-    turnIn:'把琥珀蘋果交給磨坊公所。果農要分辨落果是路況耽擱，還是母樹本身出了狀況。',
+    turnIn:'把琥珀蘋果交給琥珀磨坊鎮冒險者工會。果農要分辨落果是路況耽擱，還是母樹本身出了狀況。',
     materialQuestId:'orchard-material', xp:{ordinaryScale:3,guardianScale:2,firstSurveyPool:1800,firstGuardianPool:2900,firstTurnInPool:3500},
   },
   quarry: {
@@ -71,7 +71,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'回聲石槽保留老石工的搬運記號。從階梯碎堆走左線，要經舊裝載場繞至主切割臺。',
     guardianTip:'裂岩巨像堵著主切割臺；若目的是取樣，先調查碎堆或裝載場，不必走進巨像所在的切割區。',
     witnessNodeIds:['quarry.n04','quarry.n06'],
-    turnIn:'把回音板岩交給磨坊公所，別在回程把能交付的樣品當成一般貨物賣掉。',
+    turnIn:'把回音板岩交給琥珀磨坊鎮冒險者工會，別在回程把能交付的樣品當成一般貨物賣掉。',
     materialQuestId:'quarry-material', xp:{ordinaryScale:3,guardianScale:2,firstSurveyPool:2400,firstGuardianPool:4000,firstTurnInPool:4700},
   },
   ruins: {
@@ -80,7 +80,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'鐘文石室能辨識銅環徽記。走殘陶回廊的左線，必須先經晨光摩崖才能轉入沉鐘中殿。',
     guardianTip:'古鐘守望者動作較慢，打擊範圍卻大；不要把沉鐘中殿當作可安全停留的地方。',
     witnessNodeIds:['ruins.n04','ruins.n06'],
-    turnIn:'把銅鐘印記交給垂柳村公告繩旁的委託登記處，讓村人核對鐘文。',
+    turnIn:'把銅鐘印記交給垂柳村冒險者工會，讓村人核對鐘文。',
     materialQuestId:'ruins-material', xp:{ordinaryScale:4,guardianScale:2,firstSurveyPool:3100,firstGuardianPool:5100,firstTurnInPool:6100},
   },
   ferry: {
@@ -89,7 +89,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'霧燈石碇的水位刻痕是辨路線索，這裡不能直通巨背洄潭，走中線挑戰須繞蘆蛇暗渠。',
     guardianTip:'潮背巨獸在潭邊會橫掃。積水邊的移動比近看時猜的更費時，保留撤離時間。',
     witnessNodeIds:['ferry.n04','ferry.n06'],
-    turnIn:'把河心珠交給灰蘆渡鎮的航務簿委託，讓守渡人比對不同岸段取回的樣品。',
+    turnIn:'把河心珠交給灰蘆渡鎮冒險者工會，讓守渡人比對不同岸段取回的樣品。',
     materialQuestId:'ferry-material', xp:{ordinaryScale:4,guardianScale:2,firstSurveyPool:3800,firstGuardianPool:6300,firstTurnInPool:7500},
   },
   ridge: {
@@ -98,7 +98,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'風雪石屋的手冊記錄避風處。走銀鷹窄道的隊伍需先上三界遠眺臺，才能向霧霜龍穴前進。',
     guardianTip:'霜翼龍獸的寒氣能威脅後列；帶著傷員下山會更慢，別等到營地太遠才決定返程。',
     witnessNodeIds:['ridge.n04','ridge.n06'],
-    turnIn:'把冷光晶石交給灰蘆渡鎮。觀潮書房要拿它同石屋遠行記的晶層對照。',
+    turnIn:'把冷光晶石交給灰蘆渡鎮冒險者工會。觀潮書房要拿它同石屋遠行記的晶層對照。',
     materialQuestId:'ridge-material', xp:{ordinaryScale:4,guardianScale:3,firstSurveyPool:4500,firstGuardianPool:7200,firstTurnInPool:8600},
   },
   marsh: {
@@ -107,7 +107,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'斷堤石板可辨認堤樁，但斷堤不直接通落月浮洲；由白蘆高坵繞行，把額外時間留進計畫。',
     guardianTip:'月紋巨龜在落月浮洲水面下；採蘆葦與靠近浮洲挑戰可以分開，水路折返不可省略。',
     witnessNodeIds:['marsh.n04','marsh.n06'],
-    turnIn:'把月光蘆葦交到望雲關。關樓人要比較淺灘與浮洲附近的蘆莖來判讀水位。',
+    turnIn:'把月光蘆葦交到望雲關冒險者工會。關樓人要比較淺灘與浮洲附近的蘆莖來判讀水位。',
     materialQuestId:'marsh-material', xp:{ordinaryScale:5,guardianScale:3,firstSurveyPool:5400,firstGuardianPool:8700,firstTurnInPool:10300},
   },
   observatory: {
@@ -116,7 +116,7 @@ export const REGION_PROGRESSION = {
     surveyTip:'星角量室不能直達穹頂回望臺，走左線先過黃銅鏡廊。若從風鈴懸梯挑戰轉輪，也得先繞回穹頂。',
     guardianTip:'星軌守衛不易貼近；保留能打遠處的手段和可供回城的負重。別把恢復觀測和打倒守衛混成一件事。',
     witnessNodeIds:['observatory.n04','observatory.n06'],
-    turnIn:'把墜星碎片送回望雲關。星候書閣要先比對碎片和刻度，才有可靠的星臺紀錄。',
+    turnIn:'把墜星碎片送回望雲關冒險者工會。星候書閣要先比對碎片和刻度，才有可靠的星臺紀錄。',
     materialQuestId:'observatory-material', xp:{ordinaryScale:5,guardianScale:3,firstSurveyPool:6000,firstGuardianPool:9900,firstTurnInPool:11700},
   },
 } as const satisfies Readonly<Record<RegionId, RegionProgression>>;

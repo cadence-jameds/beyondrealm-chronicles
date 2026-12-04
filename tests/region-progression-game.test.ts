@@ -51,6 +51,18 @@ function heal(s:Timeline<Game>, tag:string) {
 const milestones=(s:Timeline<Game>)=>Object.values(s.domain.receipts).filter(r=>r.type==='region-experience');
 
 describe('regional reward coordinator',()=>{
+ it('admits guild transactions only in the issuing town, with active quests preserved in the field',()=>{
+  let s=send(initial(),'take-patrol','accept-quest',{quest:'patrol'});
+  s=depart(s,'guild-away','meadow');
+  s=send(s,'remote-accept','accept-quest',{quest:'ore'},'REJECTED_WITH_REASON');
+  s=send(s,'remote-turn-in','turn-in',{quest:'patrol'},'REJECTED_WITH_REASON');
+  expect(s.domain.quests.patrol?.state).toBe('ACCEPTED');
+  expect(s.domain.quests.ore).toBeUndefined();
+  s=finish(s);
+  s=send(s,'guild-accept-on-return','accept-quest',{quest:'ore'});
+  expect(s.domain.quests.ore?.state).toBe('ACCEPTED');
+ });
+
  it('reopens an older plan without increasing the encounter pool or retroactively awarding a survey',()=>{
   const before=depart(initial(),'same-intent','meadow',{legacy:true,depth:2});
   expect(before.domain.active?.plan.lootEdition).toBeUndefined();

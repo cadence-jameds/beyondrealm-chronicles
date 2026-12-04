@@ -186,10 +186,10 @@ export function evidenceCount(g:Game,id:string){const q=questDef(id), entry=g.qu
  return townCount(g,q.key);
 }
 export function acceptQuest(g:Game,id:string,source:string,k:LogicalOrderKey){
- const q=questDef(id);requireRule(!g.journey&&(q.town??HOME)===currentTown(g),'請到委託所在的城鎮接取');requireRule(!g.quests[id],'已接取此委託');g.quests[id]={state:'ACCEPTED',at:k};return record(g,'quest-accepted',source,id,k,id);
+ const q=questDef(id);requireRule(!g.active&&!g.journey&&(q.town??HOME)===currentTown(g),'請到委託所在地的冒險者工會接取');requireRule(!g.quests[id],'已接取此委託');g.quests[id]={state:'ACCEPTED',at:k};return record(g,'quest-accepted',source,id,k,id);
 }
 export function turnInQuest(g:Game,id:string,source:string,k:LogicalOrderKey){
- const q=questDef(id), entry=g.quests[id];requireRule(!g.journey&&(q.town??HOME)===currentTown(g),'請回委託所在的城鎮交付');requireRule(entry?.state==='ACCEPTED','還沒接取或已領取報酬');
+ const q=questDef(id), entry=g.quests[id];requireRule(!g.active&&!g.journey&&(q.town??HOME)===currentTown(g),'請回委託所在地的冒險者工會交付');requireRule(entry?.state==='ACCEPTED','還沒接取或已領取報酬');
  requireRule(evidenceCount(g,id)>=q.qty,'尚未符合交付條件');
  if(q.policy==='TURN_IN_REQUIRED')moveUnits(g,'TOWN_STORAGE',q.key,q.qty,'CONSUMED','npc.clerk',source,k,storageHolder(currentTown(g)));
  const r=record(g,'quest-reward',source,id,k,id);entry.state='SETTLED';g.gold+=q.reward;return r;

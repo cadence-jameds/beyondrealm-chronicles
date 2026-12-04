@@ -13,7 +13,7 @@ import {count,evidenceCount,goodsIn,quote,currentTown,homeOf,localJobs,ownStock,
 import {buildBattleJournal} from './battle-recap';
 import {timing,range} from './planning';
 import {localStamp} from '../ui/planning';
-import {findWorldRoute,journeyPosition,known,REGIONAL_INFO,TOWNS,WORLD_EDGES,WORLD_NODES,isTown,isRegion,worldNode,type RegionId} from './world';
+import {findWorldRoute,journeyPosition,known,REGIONAL_INFO,TOWNS,TOWN_IDENTITIES,WORLD_EDGES,WORLD_NODES,isTown,isRegion,worldNode,type RegionId} from './world';
 import type {GameView,UiAction,UiCard,UiChoice,UiDestination,UiField,UiGraph,UiPerson,UiService,UiShopOffer,UiFact,UiTrip,UiValue,UiItemStack} from '../ui/model';
 const art=(path:string)=>`./art/${path}`;
 const pic=(name:string)=>art(`portraits/${name.replaceAll('.','-')}.webp`);
@@ -157,7 +157,7 @@ function worldGraph(g:Game,dests:UiDestination[],sim:number):UiGraph{
  const at=position?.at??(x?.currentNodeId?x.plan.dungeonId:town);
  const knownById=new Set(WORLD_NODES.filter(n=>known(g.facts,n)).map(n=>n.id));
  return {width:100,height:100,image:scene('world-map'),nodes:WORLD_NODES.map(n=>{
-   if(!knownById.has(n.id))return {id:n.id,title:'未知地點',x:n.x,y:n.y,status:'unknown'};
+   if(!knownById.has(n.id))return {id:n.id,title:'未知地點',kind:n.kind==='region'?'dungeon':n.kind,x:n.x,y:n.y,status:'unknown'};
    const q=QUESTS.filter(q=>q.region===n.id&&g.quests[q.id]?.state!=='SETTLED').slice(0,4);
    const route=findWorldRoute(g.facts,town,n.id),destination=dests.find(d=>d.id===n.id);
    const actions:UiAction[]=[];
@@ -221,7 +221,7 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
    return {id:i.id,title:identifiedTitle(i),image:itemArt(d.art),...(d.kind==='gear'?eqCard(i):{}),section:tradeSection(i.definition),unitPrice:sellPrice(i.definition),maxQuantity:i.quantity,owned:i.quantity,
      action:act('sell','賣出',{itemId:i.id,quantity:1,version:i.version},{disabledReason:traveling})};
  });
- const shop:UiService={title:townDef.services.shop!,lead:'買進的物品會進本鎮城庫；賣出不會選到已穿戴裝備。',image:placeArt('shop'),cards:[],shop:{silver:g.gold,buy:buyOffers,sell:sellOffers}};
+ const shop:UiService={title:townDef.services.shop!,lead:TOWN_IDENTITIES[town].shop+' 買進的物品會進本鎮城庫。',image:placeArt('shop'),cards:[],shop:{silver:g.gold,buy:buyOffers,sell:sellOffers}};
  const jobPricing=localJobs(g);
  const jobDetails=(k:keyof typeof jobsName)=>`${jobPricing.duration[k]/1000} 秒，${jobPricing.costs[k]} 銀幣`;
  const heal:UiService={title:townDef.services.heal!,lead:'恢復生命與療傷不同。照護中的人物暫時留在城鎮。',image:placeArt('clinic'),cards:all.map(c=>({id:c.id,title:c.name,image:pic(g.portraits[c.id]??HERO),description:injuryWarning(c).reason,
@@ -263,13 +263,14 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
     ...(d.kind!=='quest'&&d.price>0?[act('sell','出售',{itemId:i.id,quantity:1,version:i.version},{disabledReason:traveling,confirm:`每件可得 ${sellPrice(i.definition)} 銀幣。`,fields:[{key:'quantity',label:'件數',kind:'number',min:1,max:i.quantity,value:1}]})]:[])],
   };
  })};
- const quests:UiService={title:townDef.services.quests!,lead:'接下想做的委託，遠征歷史、接取後遭遇及實物交付各有證明。',image:placeArt('quests'),cards:QUESTS.filter(q=>(q.town??'mossbridge')===town||g.quests[q.id]?.state==='ACCEPTED').map(q=>{
-  const entry=g.quests[q.id],achieved=evidenceCount(g,q.id),wrong=(q.town??'mossbridge')!==town?`請回到 ${TOWNS[q.town??'mossbridge'].name}`:undefined;
+ const guildUnavailable=x||j?'離開城鎮後只能查看任務；返城再到冒險者工會辦理。':undefined;
+ const quests:UiService={title:townDef.name+'冒險者工會',lead:TOWN_IDENTITIES[town].guild+' '+(guildUnavailable??'在這裡接取委託、交付物資和領取報酬。'),image:placeArt('quests'),cards:QUESTS.filter(q=>(q.town??'mossbridge')===town||g.quests[q.id]?.state==='ACCEPTED').map(q=>{
+  const entry=g.quests[q.id],achieved=evidenceCount(g,q.id),wrong=(q.town??'mossbridge')!==town?`請回到 ${TOWNS[q.town??'mossbridge'].name}的冒險者工會`:undefined;
   const region=q.region??(q.id==='ore'?'mine':undefined);
   const local=region?REGION_PROGRESSION[region]:undefined;
   const brief=local?(q.id===local.materialQuestId?local.turnIn:q.id.endsWith('-scout')?local.dispatch+' '+q.brief:q.brief):q.brief;
-  return {id:q.id,title:q.name,description:brief,subtitle:entry?.state==='SETTLED'?'已結算':entry?achieved>=q.qty?'條件已驗證':'進行中':'可接取',facts:[{label:'銀幣',value:q.reward},{label:'證據',value:`${Math.min(achieved,q.qty)} / ${q.qty}`}],
-   actions:entry?.state==='SETTLED'?[]:entry?[act('turn-in','驗證並領取',{quest:q.id},{disabledReason:traveling??wrong??(achieved<q.qty?'還缺少合法證據':undefined),confirm:q.policy==='TURN_IN_REQUIRED'?`交付時消耗本地城庫的 ${q.qty} 件指定物資。`:'這份報酬只能領取一次。'})]:[act('accept-quest','接取',{quest:q.id},{disabledReason:traveling??wrong})]};
+  return {id:q.id,title:q.name,description:brief,section:entry?.state==='SETTLED'?'已結算':entry?achieved>=q.qty?'可交付':'進行中':'可接取',facts:[{label:'銀幣',value:q.reward},{label:'證據',value:`${Math.min(achieved,q.qty)} / ${q.qty}`}],
+   actions:entry?.state==='SETTLED'?[]:entry?[act('turn-in','驗證並領取',{quest:q.id},{disabledReason:guildUnavailable??wrong??(achieved<q.qty?'還缺少合法證據':undefined),confirm:q.policy==='TURN_IN_REQUIRED'?`交付時消耗本地城庫的 ${q.qty} 件指定物資。`:'這份報酬只能領取一次。'})]:[act('accept-quest','接取',{quest:q.id},{disabledReason:guildUnavailable??wrong})]};
  })};
  const tactics:UiService={title:'自動戰術手札',lead:'條件符合才會嘗試技藝；距離、魔力或武器不符則執行其他合法行動。',cards:all.map(c=>({id:c.id,title:c.name,image:pic(g.portraits[c.id]??HERO),description:(g.tactic[c.id]??[]).map(k=>skills[k]?.name).filter(Boolean).join(' → ')||'沿用基本戰術',
   actions:[...new Set([...c.learned,'shield-guard'])].filter(k=>skills[k]&&skills[k]!.execution!=='EXPLORATION').map(k=>{
@@ -333,7 +334,7 @@ export function project(t?:Timeline<Game>,windowState:'loading'|'title'|'play'|'
   return [];
  });
  return {...base,titleActions:windowState==='title'?[act('continue-game','繼續手札',{})]:[],worldDay:`世界第 ${worldDayIndex(sim)+1} 日`,currency:`${g.gold} 銀幣`,saveStatus:banner??'已保存本機',offlineStatus:'無帳號；世界與存檔保存在此裝置',
-  town:{name:townDef.name,art:scene(townDef.art),lead:townDef.lead,summary:[{label:'下一步',value:x?'查看目前遠征':j?'查看旅行進展':!g.archive.length&&town==='mossbridge'?'第一次可先勘查曬穗原野，路程比礦坑短。':'可先看返城戰報、補給，再規劃下一趟。'}],jobs:Object.values(g.jobs).filter(j=>j.state==='STARTED'&&homeOf(g,j.character)===town).map(j=>({id:j.id,title:`${g.characters[j.character]?.name}・${jobsName[j.kind]}`,subtitle:`剩下 ${showTime(Math.max(0,j.finish-sim))}`}))},
+  town:{name:townDef.name,identity:{id:town,tag:TOWN_IDENTITIES[town].tag,specialties:TOWN_IDENTITIES[town].specialties.flatMap(id=>{const item=ITEMS[id];return item&&merchandise(town).includes(id)?[{name:item.name,image:itemArt(item.art)}]:[];})},art:scene(townDef.art),lead:townDef.lead,summary:[{label:'下一步',value:x?'查看目前遠征':j?'查看旅行進展':!g.archive.length&&town==='mossbridge'?'第一次可先勘查曬穗原野，路程比礦坑短。':'可先看返城戰報、補給，再規劃下一趟。'}],jobs:Object.values(g.jobs).filter(j=>j.state==='STARTED'&&homeOf(g,j.character)===town).map(j=>({id:j.id,title:`${g.characters[j.character]?.name}・${jobsName[j.kind]}`,subtitle:`剩下 ${showTime(Math.max(0,j.finish-sim))}`}))},
   services:{recruit:withHost(recruit,'recruit'),shop:withHost(shop,'shop'),heal:withHost(heal,'heal'),learn:withHost(learn,'learn'),bag,quests:withHost(quests,'quests'),tactics},people,formation:form,worldMap:worldGraph(g,ds,sim),regionMaps,dungeonMap:regionMaps.mine,prep,trip,
   settlement:s?{id:s.settlementId,title:'返城結算',image:scene('return'),returnedItems:reportStacks(s.returned),lostItems:reportStacks(s.lost),subtitle:reason[s.endReason],description:`${s.outcome==='FULL_SUCCESS'?'完成目標':s.outcome==='PARTIAL_SUCCESS'?'部分達成':'撤退終結'}。已將返城物資收進城庫，不會再發一次。`,facts:[...(arrived?[{label:'實際返城',value:arrived}]:[]),{label:'遠征地點',value:REGIONAL_INFO[s.regionId??'mine'].name},{label:'耗時',value:showTime(s.elapsedMs)},{label:'經過',value:s.traveled.map(id=>graphNode(id).name).join('、')||'區域外'},{label:'帶回',value:s.returned.join('、')||'無'},{label:'遺失',value:s.lost.join('、')||'無'},{label:'傷員',value:s.downedRecords.length}]}:undefined,
   commandResults:t.commands.slice(-15).flatMap(c=>c.status==='DURABLE_PENDING'?[]:[{intentId:c.intentId,status:c.status==='COMMITTED'?'committed' as const:'rejected' as const,message:String(c.resultOrReason??'操作結束')}]),
