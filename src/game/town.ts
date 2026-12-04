@@ -1,16 +1,19 @@
+import {assertGearRoll,canWearGear,gearNeedsIdentification,type GearRoll} from '../rules/gear-loot';
+import {skillAccess} from './skill-access';
 import {CONTENT,HERO,ITEMS,QUESTS,RECRUITS} from './content';
-import {compareLogical,entityId,type LogicalOrderKey} from '../kernel';
-import {assertCharacterState,createCharacter,equip,learn,learnReason,maxHP,maxMP,spendAttribute,skills,equipment,attributeKeys,type Attribute,type Character} from '../rules';
+import {compareLogical,entityId,canonicalBytes,compareBytes,type LogicalOrderKey} from '../kernel';
+import {assertCharacterState,createCharacter,equip,withoutEquipped,learn,learnReason,maxHP,maxMP,spendAttribute,skills,equipment,attributeKeys,type Attribute,type Character} from '../rules';
 import type {Expedition,Settlement} from '../expedition/types';
 import type {BattleState} from '../rules';
 import type {UiLogEntry} from '../ui/model';
-import {findWorldRoute,HOME,TOWNS,isTown,type Journey,type TownId} from './world';
+import {findWorldRoute,HOME,TOWNS,isTown,isRegion,type RegionId,type Journey,type TownId} from './world';
 export type Where='TOWN_STORAGE'|'CHARACTER_EQUIPPED'|'EXPEDITION_SUPPLY'|'EXPEDITION_CARGO'|'SCENE_LOOT'|'LOST'|'CONSUMED';
-export type Item={id:string;definition:string;quantity:number;where:Where;holder:string;source:string;version:number};
+export type ItemOrigin={expeditionId:string;region:RegionId;party:readonly string[]};
+export type Item={id:string;definition:string;quantity:number;where:Where;holder:string;source:string;version:number;gearRoll?:GearRoll;identified?:true;adventureOrigin?:ItemOrigin};
 export type Evidence={id:string;key:string;at:LogicalOrderKey};
 export type Receipt={id:string;source:string;entity:string;type:string;at:LogicalOrderKey};
 export type Job={id:string;kind:'HP'|'MP'|'INJURY'|'LEARN';character:string;ability:string|null;finish:number;cost:number;state:'STARTED'|'COMPLETED'};
-export type GameReport=Settlement & {returned:string[];lost:string[];logs:UiLogEntry[]};
+export type GameReport=Settlement & {adventureEdition?:'adventure-loot-v1';returned:string[];lost:string[];logs:UiLogEntry[]};
 export type Game={
  saveId:string;seed:string;gold:number;characters:Record<string,Character>;portraits:Record<string,string>;
  formation:(string|null)[]; tactic:Record<string,string[]>;
@@ -35,7 +38,7 @@ export function record(g:Game,type:string,source:string,entity:string,at:Logical
  const id=entityId(g.saveId,'receipt',[type,business]);requireRule(!Object.hasOwn(g.receipts,id),'此項成果已經提交');
  g.receipts[id]={id,source,entity,type,at};return id;
 }
-export function addItem(g:Game,definition:string,quantity:number,where:Where,holder:string,source:string,suffix='0'){
+export function addItem(g:Game,definition:string,quantity:number,where:Where,holder:string,source:string,suffix='0'):Item{
  requireRule(ITEMS[definition]&&Number.isSafeInteger(quantity)&&quantity>0,'物品資料不合法');
  requireRule(ITEMS[definition].kind!=='gear'||quantity===1,'裝備不可堆疊');
  const id=entityId(g.saveId,'item',[source,definition,suffix]);
@@ -48,7 +51,9 @@ export function transfer(g:Game,item:Item,qty:number,where:Where,holder:string,s
  const receipt=record(g,'item-transfer',source,item.id,k,`${source}:${item.id}:${where}`);
  if(item.quantity===qty){item.where=where;item.holder=holder;item.version++;return item;}
  item.quantity-=qty;item.version++;
- return addItem(g,item.definition,qty,where,holder,receipt);
+ const part=addItem(g,item.definition,qty,where,holder,receipt);
+ if(item.adventureOrigin)part.adventureOrigin=structuredClone(item.adventureOrigin);
+ return part;
 }
 export function goodsIn(g:Game,where:Where,definition?:string,holder?:string){
  return Object.values(g.items).filter(i=>i.where===where&&(definition===undefined||i.definition===definition)&&(holder===undefined||i.holder===holder)).sort(byId);
@@ -61,9 +66,11 @@ export function moveUnits(g:Game,from:Where,def:string,n:number,to:Where,holder:
  return moved;
 }
 const additionalMerch:Partial<Record<TownId,readonly string[]>>={
-  mossbridge:['plain-sword','wood-spear','practice-bow','wicker-shield','padded-vest','thread-charm'],
-  ambermill:['tempered-sword','iron-shield'],
-  cloudwatch:['iron-lance','wind-bow','layered-coat','amber-amulet'],
+  mossbridge:['plain-sword','wood-spear','practice-bow','wicker-shield','padded-vest','thread-charm','linen-cap','reed-gloves','trail-boots','hide-buckler'],
+  'willow-village':['reed-edge','reed-bow','quilted-jacket','opal-bead'],
+  ferrytown:['ford-saber','river-bead','river-boots','watch-helm'],
+  ambermill:['tempered-sword','iron-shield','quarry-coat','forge-blade','dusk-gloves'],
+  cloudwatch:['iron-lance','wind-bow','layered-coat','amber-amulet','rune-targe','marsh-glaive','cypress-bow'],
 };
 export const merchandise=(town:TownId):readonly string[]=>[...new Set([...(additionalMerch[town]??[]),...TOWNS[town].merchandise])];
 export const sellPrice=(definition:string):number=>{const d=ITEMS[definition];return d&&d.kind!=='quest'&&d.price>0?Math.max(1,Math.floor(d.price/2)):0;};
@@ -115,28 +122,51 @@ export function sell(g:Game,id:string,qty:number,version:number,source:string,k:
  transfer(g,i,qty,'CONSUMED','merchant',source,k);g.gold+=price*qty;
  return record(g,'sale',source,id,k);
 }
+export function identificationCost(i:Item):number{
+ return i.gearRoll?.rarity==='MAGIC'?5:i.gearRoll?.rarity==='RARE'?12:i.gearRoll?.rarity==='UNIQUE'?18:0;
+}
+export function identifyGear(g:Game,itemId:string,version:number,source:string,k:LogicalOrderKey){
+ const i=Object.hasOwn(g.items,itemId)?g.items[itemId]:undefined;
+ requireRule(!g.journey&&i?.where==='TOWN_STORAGE'&&i.holder===storageHolder(currentTown(g))&&i.version===version,'只能鑑定本鎮城庫中未變動的裝備');
+ requireRule(i.identified!==true&&gearNeedsIdentification(i.gearRoll),'這件裝備不需要鑑定');
+ const fee=identificationCost(i);requireRule(g.gold>=fee,'銀幣不足');
+ record(g,'gear-identified',source,i.id,k,i.id);
+ g.gold-=fee;i.identified=true;i.version++;return i;
+}
 export function equipOwned(g:Game,character:string,itemId:string,source:string,k:LogicalOrderKey){
  const c=available(g,character), i=Object.hasOwn(g.items,itemId)?g.items[itemId]:undefined;
  requireRule(i?.where==='TOWN_STORAGE'&&i.holder===storageHolder(currentTown(g))&&ITEMS[i.definition]?.kind==='gear','城庫沒有這件可裝備物品');
- const next=equip(c,i.definition); const kept=new Set(Object.values(next.equipped));const old=goodsIn(g,'CHARACTER_EQUIPPED',undefined,c.id);
+ requireRule(canWearGear(i.gearRoll,i.identified),'先請商人鑑定這件裝備');
+ const next=equip(c,i.definition,i.gearRoll); const kept=new Set(Object.values(next.equipped));const old=goodsIn(g,'CHARACTER_EQUIPPED',undefined,c.id);
  for(const item of old)if(!kept.has(item.definition)||item.definition===i.definition)transfer(g,item,1,'TOWN_STORAGE',storageHolder(currentTown(g)),source,k);
  transfer(g,i,1,'CHARACTER_EQUIPPED',c.id,source,k);g.characters[c.id]=next;
 }
 export function unequipOwned(g:Game,character:string,itemId:string,source:string,k:LogicalOrderKey){
  const c=available(g,character),i=Object.hasOwn(g.items,itemId)?g.items[itemId]:undefined;
  requireRule(i?.where==='CHARACTER_EQUIPPED'&&i.holder===character&&ITEMS[i.definition]?.kind==='gear','該角色沒有穿戴這件裝備');
- const worn={...c.equipped};
- for(const slot of equipment[i.definition]!.slots){requireRule(worn[slot]===i.definition,'裝備部位不一致');delete worn[slot];}
- transfer(g,i,1,'TOWN_STORAGE',storageHolder(currentTown(g)),source,k);g.characters[c.id]={...c,equipped:worn};
+ const next=withoutEquipped(c,i.definition);
+ transfer(g,i,1,'TOWN_STORAGE',storageHolder(currentTown(g)),source,k);g.characters[c.id]=next;
 }
 export function changeStat(g:Game,id:string,key:string){requireRule(attributeKeys.includes(key as Attribute),'找不到此屬性');g.characters[id]=spendAttribute(available(g,id),key as Attribute);}
+export function trainingReason(g:Game,c:Character,ability:string):string|null{
+ const source=Object.hasOwn(skillAccess,ability)?skillAccess[ability]:undefined;
+ if(!source)return '找不到這項技藝';
+ if(c.learned.includes(ability))return '已習得';
+ if(source.kind==='future')return '此章未開放學習來源';
+ if(c.characterLevel<source.level)return `角色須達 Lv.${source.level}`;
+ if(source.kind==='mentor'&&!source.towns.includes(currentTown(g)))return '此地導師不教授這項技藝';
+ if(source.kind==='book'&&townCount(g,source.itemId)<1)return '需要先把技能書帶回本鎮城庫';
+ return learnReason(c,ability);
+}
 export function startJob(g:Game,character:string,kind:Job['kind'],ability:string|null,source:string,k:LogicalOrderKey){
  const c=available(g,character);const {costs,duration}=localJobs(g);
- if(kind==='LEARN'){requireRule(ability&&TOWNS[currentTown(g)].mentor.includes(ability)&&Object.hasOwn(skills,ability),'此地導師不教授這項技藝');const why=learnReason(c,ability);requireRule(!why,why??'無法學習');}
+ if(kind==='LEARN'){requireRule(ability&&Object.hasOwn(skills,ability),'找不到這項技藝');const why=trainingReason(g,c,ability);requireRule(!why,why??'無法學習');}
  if(kind==='HP')requireRule(c.currentHP<maxHP(c),'生命已滿');
  if(kind==='MP')requireRule(c.currentMP<maxMP(c),'魔力已滿');
  if(kind==='INJURY')requireRule(c.traumaLoad>0||c.injuryGrade!=='NONE','無須處理長期傷勢');
  requireRule(g.gold>=costs[kind],'銀幣不足');const id=entityId(g.saveId,'job',[source]);
+ const knowledge=kind==='LEARN'&&ability?skillAccess[ability]:undefined;
+ if(knowledge?.kind==='book')moveUnits(g,'TOWN_STORAGE',knowledge.itemId,1,'CONSUMED',id,source,k,storageHolder(currentTown(g)));
  const j:Job={id,kind,character,ability,finish:k.simMs+duration[kind],cost:costs[kind],state:'STARTED'};
  g.jobs[id]=j;g.gold-=j.cost;c.recoveryJobId=id;record(g,'job-start',source,id,k);return j;
 }
@@ -156,10 +186,10 @@ export function evidenceCount(g:Game,id:string){const q=questDef(id), entry=g.qu
  return townCount(g,q.key);
 }
 export function acceptQuest(g:Game,id:string,source:string,k:LogicalOrderKey){
- const q=questDef(id);requireRule(!g.journey&&(q.town??HOME)===currentTown(g),'請到委託所在的城鎮接取');requireRule(!g.quests[id],'已接取此委託');g.quests[id]={state:'ACCEPTED',at:k};return record(g,'quest-accepted',source,id,k,id);
+ const q=questDef(id);requireRule(!g.active&&!g.journey&&(q.town??HOME)===currentTown(g),'請到委託所在地的冒險者工會接取');requireRule(!g.quests[id],'已接取此委託');g.quests[id]={state:'ACCEPTED',at:k};return record(g,'quest-accepted',source,id,k,id);
 }
 export function turnInQuest(g:Game,id:string,source:string,k:LogicalOrderKey){
- const q=questDef(id), entry=g.quests[id];requireRule(!g.journey&&(q.town??HOME)===currentTown(g),'請回委託所在的城鎮交付');requireRule(entry?.state==='ACCEPTED','還沒接取或已領取報酬');
+ const q=questDef(id), entry=g.quests[id];requireRule(!g.active&&!g.journey&&(q.town??HOME)===currentTown(g),'請回委託所在地的冒險者工會交付');requireRule(entry?.state==='ACCEPTED','還沒接取或已領取報酬');
  requireRule(evidenceCount(g,id)>=q.qty,'尚未符合交付條件');
  if(q.policy==='TURN_IN_REQUIRED')moveUnits(g,'TOWN_STORAGE',q.key,q.qty,'CONSUMED','npc.clerk',source,k,storageHolder(currentTown(g)));
  const r=record(g,'quest-reward',source,id,k,id);entry.state='SETTLED';g.gold+=q.reward;return r;
@@ -192,11 +222,31 @@ export function validateGame(g:Game){
  requireRule(isTown(currentTown(g))&&homeOf(g,HERO)===currentTown(g),'隊伍所在地資料非法');
  if(g.journey)requireRule(!g.active&&g.journey.from===currentTown(g)&&isTown(g.journey.to)&&g.journey.arrivesAt>g.journey.departedAt&&g.journey.route.totalMs===g.journey.arrivesAt-g.journey.departedAt&&g.journey.party.includes(HERO),'旅行時間或占用非法');
  for(const [id,town] of Object.entries(g.residences??{}))requireRule(g.characters[id]&&isTown(town),'人物地點資料非法');
- for(const i of Object.values(g.items)){requireRule((i.where!=='TOWN_STORAGE'||i.holder==='town'||isTown(i.holder))&&Object.hasOwn(ITEMS,i.definition)&&Number.isSafeInteger(i.quantity)&&i.quantity>0,'物品帳本異常');}
+ const gearRollIds=new Set<string>();
+ for(const i of Object.values(g.items)){
+  requireRule((i.where!=='TOWN_STORAGE'||i.holder==='town'||isTown(i.holder))&&Object.hasOwn(ITEMS,i.definition)&&Number.isSafeInteger(i.quantity)&&i.quantity>0,'物品帳本異常');
+  if(i.adventureOrigin){
+   const o=i.adventureOrigin;
+   requireRule(isRegion(o.region)&&typeof o.expeditionId==='string'&&Array.isArray(o.party)&&o.party.length<=5&&o.party.includes(HERO)&&new Set(o.party).size===o.party.length&&o.party.every(id=>Object.hasOwn(g.characters,id)),'遠征物品來源無效');
+  }
+  if(i.gearRoll){
+   const base=equipment[i.definition];requireRule(base&&i.quantity===1,'詞綴裝備不得堆疊');
+   assertGearRoll(i.definition,base,i.gearRoll);
+   requireRule(!gearRollIds.has(i.gearRoll.id),'詞綴裝備實例重複');gearRollIds.add(i.gearRoll.id);
+  }
+  if(i.identified!==undefined)requireRule(i.identified===true&&gearNeedsIdentification(i.gearRoll),'鑑定資料不合法');
+  if(i.where==='CHARACTER_EQUIPPED')requireRule(canWearGear(i.gearRoll,i.identified),'不能穿戴未鑑定裝備');
+ }
+
  for(const c of Object.values(g.characters)){
   assertCharacterState(c);
   const actual=goodsIn(g,'CHARACTER_EQUIPPED',undefined,c.id).map(x=>x.definition).sort();
   requireRule(JSON.stringify(actual)===JSON.stringify([...new Set(Object.values(c.equipped))].sort()),'裝備保管與槽位不一致');
+  const worn=goodsIn(g,'CHARACTER_EQUIPPED',undefined,c.id);
+  requireRule(Object.keys(c.equippedRolls??{}).length===worn.filter(i=>i.gearRoll!==undefined).length,'穿戴詞綴帳本與角色不符');
+  for(const item of worn){
+   const primary=equipment[item.definition]?.slots[0];requireRule(primary&&compareBytes(canonicalBytes(c.equippedRolls?.[primary]??null),canonicalBytes(item.gearRoll??null))===0,'穿戴詞綴帳本與角色不符');
+  }
   if(c.recoveryJobId)requireRule(g.jobs[c.recoveryJobId]?.state==='STARTED'&&g.jobs[c.recoveryJobId]?.character===c.id&&!g.active?.plan.partyCharacterIds.includes(c.id),'占用資料不一致');
  }
 }

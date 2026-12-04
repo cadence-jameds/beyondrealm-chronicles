@@ -3,7 +3,7 @@ import {estimateActiveExpedition,estimateExpedition,graphNode,graphOutbound} fro
 import type {Depth,Policy,Purpose,RoutePreference} from '../expedition';
 import type {UiArgs,UiDurationRange,UiPlanPreview,UiTripTiming} from '../ui/model';
 import {ITEMS} from './content';
-import {context,projectedCapacity} from './simulation';
+import {context,projectedCapacity,fieldSkillsFor,ADVENTURE_EDITION} from './simulation';
 import {available,currentTown,townCount,type Game} from './town';
 import {findWorldRoute,isRegion,REGIONAL_INFO,worldNode} from './world';
 export const range=(minMs:number,maxMs=minMs):UiDurationRange=>({minMs,maxMs});
@@ -41,7 +41,8 @@ export function previewPlan(t:Timeline<Game>,a:UiArgs):UiPlanPreview {
   const depth=Number(a.depth??1) as Depth, purpose=(a.purpose??'EXPLORE') as Purpose;
   if(purpose==='CHALLENGE'&&(g.facts[id==='mine'?'BossFirstDefeated':id+':GuardianDefeated']))throw Error('這位首領已首勝；可改選探索或採集。');
   const options={regionId:id,transitMs:route.totalMs,targetDepth:depth,routePreference:(a.route??'LEFT') as RoutePreference,useShortcut:a.shortcut===true,
-   explorationPurpose:purpose,explorationPolicy:(a.policy??'STANDARD') as Policy};
+   explorationPurpose:purpose,explorationPolicy:(a.policy??'STANDARD') as Policy,
+   ...(a.edition===ADVENTURE_EDITION?{fieldSkillSnapshot:fieldSkillsFor(g,ids)}:{})};
   const facts=context(g).facts;
   const e=estimateExpedition(options,facts);
   const routeNames=graphOutbound(id,depth,options.routePreference,purpose,options.useShortcut).map((n,i)=>i===0||g.facts[n+':DISCOVERED']||g.facts[n+':SURVEYED']?graphNode(n).name:'未踏查的探索節點');

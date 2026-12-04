@@ -1,6 +1,6 @@
 # Beyondrealm Chronicles（異界遠征錄）
 
-**v0.3.2-prototype** 是單機放置遠征遊戲。從苔橋鎮招募夥伴、準備補給及戰術，選定目標後查看預估返城時間，再由隊伍自行勘查與戰鬥。即使離開遊戲，合法經過的時間也會在下次開啟時補算。行進與戰果寫在冒險手札，只有確實帶回城鎮的物資才會入庫。
+**v0.5.2-prototype** 是單機放置遠征遊戲。從苔橋鎮招募夥伴、準備補給及戰術，選定目標後查看預估返城時間，再由隊伍自行勘查與戰鬥。即使離開遊戲，合法經過的時間也會在下次開啟時補算。行進與戰果寫在冒險手札，只有確實帶回城鎮的物資才會入庫。
 
 **[網頁試玩](https://cadence-jameds.github.io/beyondrealm-chronicles/)** · [更新紀錄](CHANGELOG.md) · [世界及玩法內容](docs/world-v0.2.md)
 
@@ -13,4 +13,4 @@
 
 ## 本機開發
 
-Node.js 24，`npm ci`、`npm run dev`。執行 `npm run check`、`npm test`、`npm run build`。Go 用於編譯交付包的跨平台啟動器，玩家不需安裝。工程驗證、規格與測試來源位於 `docs/` 和 `tests/`，不會放進 Pages 或玩家 ZIP。規格對照及已知限制見 [v0.3 驗收報告](docs/verification-v0.3.md) · [文字戰報改版](docs/battle-journal-v0.3.1.md)。
+Node.js 24，`npm ci`、`npm run dev`。執行 `npm run check`、`npm test`、`npm run build`。Go 用於編譯交付包的跨平台啟動器，玩家不需安裝。工程驗證、規格與測試來源位於 `docs/` 和 `tests/`，不會放進 Pages 或玩家 ZIP。規格對照及已知限制見 [v0.5 進程與取得方式](docs/adventure-v0.5.md) · [v0.4 與 v0.6.1 差異](docs/compliance-v0.4-v0.6.1.md) · [v0.3 驗收報告](docs/verification-v0.3.md) · [文字戰報改版](docs/battle-journal-v0.3.1.md)。

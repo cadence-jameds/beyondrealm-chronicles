@@ -3,8 +3,8 @@ import type {RngStream} from '../kernel/rng';
 import {assertMachineId} from '../kernel/canonical';
 import {roundHalfUp} from '../kernel/proficiency';
 import {fists,skills} from './catalog';
-import type {Domain,Element,Range,Skill,WeaponDefinition} from './catalog';
-import {allocateEncounterExp,equippedGear,grantExp,injuryGrades,maxHP,normalizeRuleSeed,proficiencyLevel,recordUse,shieldOf,weaponOf} from './character';
+import type {Domain,Element,Range,Skill,SkillEffect,WeaponDefinition} from './catalog';
+import {allocateEncounterExp,equippedGear,equippedRollBonuses,grantExp,injuryGrades,maxHP,maxMP,normalizeRuleSeed,proficiencyLevel,recordUse,shieldOf,weaponOf} from './character';
 import type {Character} from './character';
 import {monsterSkills} from './monsters';
 import type {MonsterSkillId} from './monsters';
@@ -16,13 +16,15 @@ export type TacticCondition={kind:'ALWAYS'}|{kind:'SELF_HP_BELOW'|'ALLY_HP_BELOW
 export type TacticRule={skillId:string;conditions?:readonly TacticCondition[];target?:TargetSelector};
 export type FormationMember={character:Character;row:number;column:number;tactics?:readonly TacticRule[];naturalAttack?:WeaponDefinition;naturalTarget?:TargetSelector;naturalArmor?:{armor:number;mdef:number};enemySkillIds?:readonly MonsterSkillId[]};
 export type CombatMember=FormationMember&{
-  combatStatus:CombatStatus;readyAt:number;shieldHP:number;guardUntil:number; cooldowns:Record<string,number>;
+  combatStatus:CombatStatus;readyAt:number;shieldHP:number;guardUntil:number;cooldowns:Record<string,number>; effects?:ActiveEffects;
 };
+type ActiveEffect<T extends SkillEffect['tag']=SkillEffect['tag']>=(SkillEffect&{tag:T})&{expiresAt:number};
+type ActiveEffects=Partial<Record<SkillEffect['tag'],ActiveEffect>>;
 export type DownedRecord={characterId:string; at:number; traumaBefore:number; injuryBefore:Character['injuryGrade']; causeId:string; status:'WAITING_RESCUE'|'STABILIZED'|'ESCORT_REQUIRED'|'FAILED'|'MISSING'};
 export type BattleEntry={
   id:string; at:number; runner:string; kind:'STARTED'|'RESOLVED'|'INTERRUPTED'|'HIT'|'BLOCK'|'DOWNED'|'ABORT_REQUESTED'|'RESCUE_STARTED'|'RESCUE_RESOLVED'|'ENDED'|'MOVED'|'WAIT'|'EXPERIENCE';
   target?:string; skillId?:string; token?:string; detail:string;
-  damage?:number; absorbed?:number; healed?:number; mpCost?:number; targetHP?:number; actorMP?:number;
+  damage?:number; absorbed?:number; familiarAbsorbed?:number; barrierFractured?:number; healed?:number; mpCost?:number; targetHP?:number; actorMP?:number;
   domain?:Domain; deltaQ?:number; exp?:number; tacticTrace?:readonly string[];
 };
 type Side='party'|'enemies';
@@ -105,26 +107,89 @@ function isKnownSkill(c:CombatMember,side:Side,k:string){
   return c.character.learned.includes(k)||side==='enemies'&&c.enemySkillIds?.includes(k as MonsterSkillId)===true;
 }
 function actionSkill(c:CombatMember,side:Side,k:string):Skill|undefined{
-  if(Object.hasOwn(skills,k))return skills[k];
+  if(Object.hasOwn(skills,k)&&skills[k]?.execution!=='EXPLORATION')return skills[k];
   if(side==='enemies'&&c.enemySkillIds?.includes(k as MonsterSkillId)&&Object.hasOwn(monsterSkills,k))return monsterSkills[k as MonsterSkillId];
   return undefined;
 }
 function available(c:CombatMember,side:Side,k:string,sk:Skill,now:number,checkCost:boolean){
-  if(!isActive(c))return false;
+  if(!isActive(c)||sk.execution==='EXPLORATION')return false;
   if(k!=='attack'&&!isKnownSkill(c,side,k))return false;
   if(checkCost&&(c.character.currentMP<sk.mp||(c.cooldowns[k]??0)>now))return false;
   if(proficiencyLevel(c.character,sk.domain)<(sk.minDomain??0))return false;
   if(sk.prior&&!c.character.learned.includes(sk.prior))return false;
   if(sk.min&&Object.entries(sk.min).some(([key,v])=>c.character.attributes[key as keyof Character['attributes']]<(v??0)))return false;
   if(sk.weapon==='weapon:shield')return !!shieldOf(c.character);
+  if(sk.weapon==='weapon:unarmed')return !weaponOf(c.character);
   return !sk.weapon||weaponOf(c.character)?.domain===sk.weapon;
 }
-const supportive=(sk:Skill)=>sk.kind==='HEAL'||sk.kind==='WARD'||sk.kind==='GUARD';
+function activeEffect<T extends SkillEffect['tag']>(m:CombatMember,tag:T,now:number):ActiveEffect<T>|undefined{
+  const e=m.effects?.[tag];return e&&e.expiresAt>now?e as ActiveEffect<T>:undefined;
+}
+function effectValue(m:CombatMember,tag:Exclude<SkillEffect['tag'],'ENCHANT'>,now:number){
+  const e=activeEffect(m,tag,now);return e&&'amount' in e?e.amount:0;
+}
+const effectLabels:Record<SkillEffect['tag'],string>={DEF_UP:'物防強化',MDEF_UP:'魔防庇護',AIM:'感知瞄準',VEIL:'幻象掩護',
+  MAGIC_WEAKEN:'法術衰弱',ARMOR_SOFTEN:'天然護甲軟化',DEF_DOWN:'物防削弱',FAMILIAR:'葦燈精守護',ENCHANT:'火紋附魔',
+  MDEF_DOWN:'魔防削弱',PHYSICAL_WEAKEN:'物理輸出削弱',STRIKE_POWER:'武器威力強化',SPELL_POWER:'術法威力強化',HASTE:'恢復加速',RECOVERY_DELAY:'恢復延遲'};
+const hostileEffect=(e:SkillEffect|undefined)=>e?.tag==='MAGIC_WEAKEN'||e?.tag==='ARMOR_SOFTEN'||e?.tag==='DEF_DOWN'||e?.tag==='MDEF_DOWN'||e?.tag==='PHYSICAL_WEAKEN'||e?.tag==='RECOVERY_DELAY';
+const supportive=(sk:Skill)=>sk.targetTeam?sk.targetTeam==='ALLY':sk.kind==='HEAL'||sk.kind==='WARD'||sk.kind==='GUARD'||sk.kind==='EFFECT'&&!hostileEffect(sk.effect);
+function spellCandidate(c:CombatMember,s:BattleState){
+  if(s.pending.some(a=>a.actorId===c.character.id&&a.definition.kind==='MAGIC'))return true;
+  return [...c.character.learned.map(id=>skills[id]),...(c.enemySkillIds??[]).map(id=>monsterSkills[id])].some(a=>a?.kind==='MAGIC'&&c.character.currentMP>=a.mp);
+}
+function satisfies(c:CombatMember,s:BattleState,tag:Skill['eligibility']):boolean{
+  switch(tag){
+    case 'WARD':return c.shieldHP>0;
+    case 'NATURAL_ARMOR':return (c.naturalArmor?.armor??0)>0;
+    case 'FRONT':return c.row===0;
+    case 'MID_BACK':return c.row>=1;
+    case 'CASTER':return spellCandidate(c,s);
+    case 'LOW_HP':return c.character.currentHP*2<maxHP(c.character);
+    case 'HIGH_HP':return c.character.currentHP*5>=maxHP(c.character)*4;
+    case 'WEAPON':return !!weaponOf(c.character);
+    case 'WOUNDED':return c.character.currentHP<maxHP(c.character);
+    default:return true;
+  }
+}
+function usefulAugments(c:CombatMember,sk:Skill,s:BattleState){
+  return !!(sk.effect&&canApplyEffect(c,sk.effect,s)||sk.cleanse?.some(tag=>activeEffect(c,tag,s.now))
+   ||sk.mpRestore&&c.character.currentMP<maxMP(c.character)||sk.mpDrain&&c.character.currentMP>0||sk.wardAdd&&c.shieldHP===0
+   ||sk.kind==='EFFECT'&&sk.shieldFracture&&c.shieldHP>0);
+}
+function augment(c:CombatMember,sk:Skill,s:BattleState){
+  const reports:string[]=[];
+  if(sk.effect){const detail=applyEffect(c,sk.effect,s);if(detail)reports.push(detail);}
+  if(c.effects)for(const tag of sk.cleanse??[]){
+    if(activeEffect(c,tag,s.now)){delete c.effects[tag];reports.push(`解除${effectLabels[tag]}。`);}
+  }
+  if(sk.mpRestore){const n=Math.min(maxMP(c.character)-c.character.currentMP,sk.mpRestore);if(n>0){c.character.currentMP+=n;reports.push(`恢復 ${n} MP。`);}}
+  if(sk.mpDrain){const n=Math.min(c.character.currentMP,sk.mpDrain);if(n>0){c.character.currentMP-=n;reports.push(`消耗目標 ${n} MP。`);}}
+  if(sk.wardAdd&&c.shieldHP===0){c.shieldHP=sk.wardAdd;reports.push(`新增 ${sk.wardAdd} 點結界。`);}
+  if(sk.kind==='EFFECT'&&sk.shieldFracture&&c.shieldHP>0){const n=Math.min(c.shieldHP,sk.shieldFracture);c.shieldHP-=n;reports.push(`拆解 ${n} 點結界。`);}
+  return reports.join('');
+}
+function canApplyEffect(m:CombatMember,e:SkillEffect,s:BattleState){
+  if(activeEffect(m,e.tag,s.now))return false;
+  if(e.tag==='ENCHANT')return !!weaponOf(m.character);
+  if(e.tag==='ARMOR_SOFTEN')return (m.naturalArmor?.armor??0)>0;
+  if(e.tag==='MAGIC_WEAKEN')return spellCandidate(m,s);
+  return true;
+}
+function applyEffect(m:CombatMember,e:SkillEffect,s:BattleState):string{
+  if(!canApplyEffect(m,e,s))return '';
+  if(!m.effects)m.effects={};
+  m.effects[e.tag]={...e,expiresAt:s.now+e.durationMs};
+  if(e.label)return `${e.label}已生效。`;
+  return e.tag==='ENCHANT'&&e.element!=='fire'
+    ?`${({earth:'地',water:'水',wind:'風',fire:'火'} as const)[e.element]}紋附魔已生效。`
+    :`${effectLabels[e.tag]}已生效。`;
+}
 function legalTarget(s:BattleState,a:CombatMember,t:CombatMember,sk:Skill):boolean{
-  if(!isActive(t)||!attackGeometry(a,t,sk.range,s.formationVersion).legal)return false;
+  if(!isActive(t)||!attackGeometry(a,t,sk.range,s.formationVersion).legal||!satisfies(t,s,sk.eligibility))return false;
   if(sk.kind==='HEAL')return t.character.currentHP<maxHP(t.character);
   if(sk.kind==='WARD')return t.shieldHP===0;
   if(sk.kind==='GUARD')return t===a&&a.guardUntil<=s.now;
+  if(sk.kind==='EFFECT')return usefulAugments(t,sk,s);
   return true;
 }
 function pick(s:BattleState,side:Side,a:CombatMember,sk:Skill,selector:TargetSelector){
@@ -164,7 +229,7 @@ function trialMoves(s:BattleState,side:Side,a:CombatMember,sk:Skill){
   return undefined;
 }
 function start(s:BattleState,side:Side,a:CombatMember){
-  const defaultTactics:TacticRule[]=a.character.learned.map(skillId=>({skillId,target:skills[skillId]?.kind==='HEAL'?'LOWEST_HP':'CLOSEST',
+  const defaultTactics:TacticRule[]=a.character.learned.filter(id=>skills[id]?.execution!=='EXPLORATION').map(skillId=>({skillId,target:skills[skillId]?.kind==='HEAL'?'LOWEST_HP':'CLOSEST',
     conditions:skills[skillId]?.kind==='HEAL'?[{kind:'ALLY_HP_BELOW',value:50}]:[]}));
   const ordered=a.tactics??defaultTactics;
   let skillId='attack';
@@ -173,7 +238,7 @@ function start(s:BattleState,side:Side,a:CombatMember){
   const tacticTrace:string[]=[];
   for(const path of ordered){
     const skill=actionSkill(a,side,path.skillId);
-    if(!skill){tacticTrace.push('略過未知技能。');continue;}
+    if(!skill){tacticTrace.push(Object.hasOwn(skills,path.skillId)&&skills[path.skillId]?.execution==='EXPLORATION'?'此法術只在探索事件中使用。':'略過未知技能。');continue;}
     if(!conditions(s,side,a,path.conditions??[])){tacticTrace.push(`${skill.name}：條件不成立。`);continue;}
     if(!available(a,side,path.skillId,skill,s.now,true)){
       const reason=!isKnownSkill(a,side,path.skillId)?'尚未習得':a.character.currentMP<skill.mp?'MP 不足':
@@ -236,19 +301,29 @@ function guardIntercept(s:BattleState,side:Side,target:CombatMember){
 function damage(s:BattleState,a:CombatMember,t0:CombatMember,enemySide:Side,d:Skill,x:Action,allowIntercept:boolean){
   const physical=d.kind==='PHYSICAL',t=physical&&allowIntercept?guardIntercept(s,enemySide,t0):t0;
   const stats=a.character.attributes,other=t.character.attributes;
-  const baseBand=capped(850_000+12_000*(stats.DEX-other.AGI)+(weaponOf(a.character)?.accuracyPPM??a.naturalAttack?.accuracyPPM??0),100_000,980_000);
+  const baseBand=capped(850_000+12_000*(stats.DEX-other.AGI)+(weaponOf(a.character)?.accuracyPPM??a.naturalAttack?.accuracyPPM??0)
+    +(d.accuracyPPM??0)+effectValue(a,'AIM',s.now)-effectValue(t,'VEIL',s.now),100_000,980_000);
   if(physical&&sampleRange(s.rng,1_000_000)>=baseBand){
     log(s,{runner:a.character.id,kind:'HIT',target:t.character.id,skillId:x.skillId,token:x.token,detail:t!==t0?'掩護攔截後，攻擊未命中。':'未命中。',damage:0,absorbed:0,targetHP:t.character.currentHP});
     return;
   }
   const gear=equippedGear(t.character);
+  const natural=t.naturalArmor?.armor??0;
   const def=physical
-    ?gear.reduce((acc,g)=>acc+(g.armor??0),t.naturalArmor?.armor??0)+Math.floor(22*(other.VIT-10)/100)
-    :gear.reduce((acc,g)=>acc+(g.mdef??0),t.naturalArmor?.mdef??0)+Math.floor((22*(other.WIS-10)+8*(other.INT-10))/100);
+    ?gear.reduce((acc,g)=>acc+(g.armor??0),natural-Math.min(natural,effectValue(t,'ARMOR_SOFTEN',s.now)))+Math.floor(22*(other.VIT-10)/100)
+       +effectValue(t,'DEF_UP',s.now)-effectValue(t,'DEF_DOWN',s.now)
+    :gear.reduce((acc,g)=>acc+(g.mdef??0),t.naturalArmor?.mdef??0)+Math.floor((22*(other.WIS-10)+8*(other.INT-10))/100)
+       +effectValue(t,'MDEF_UP',s.now)-effectValue(t,'MDEF_DOWN',s.now);
   const training=proficiencyLevel(a.character,d.domain);
-  const baseScaled=Math.max(100,d.power*100+(physical?84*(stats.STR-10)+24*(stats.DEX-10):93*(stats.INT-10)+35*(stats.WIS-10))+training*65);
-  const ratio=elementRatio(d.element??a.character.element,t.character.element);
+  const baseScaled=Math.max(100,(d.power+(physical?0:equippedRollBonuses(a.character).spellPower))*100+(physical?84*(stats.STR-10)+24*(stats.DEX-10):93*(stats.INT-10)+35*(stats.WIS-10))+training*65);
+  const enchant=physical&&weaponOf(a.character)?activeEffect(a,'ENCHANT',s.now):undefined;
+  const ratio=elementRatio(d.element??(enchant&&'element' in enchant?enchant.element:a.character.element),t.character.element);
   let numerator=BigInt(baseScaled*ratio*100),denominator=BigInt(200*(100+Math.max(def,0)));
+  const weaken=effectValue(a,physical?'PHYSICAL_WEAKEN':'MAGIC_WEAKEN',s.now);
+  if(weaken){numerator*=BigInt(1000-weaken);denominator*=1000n;}
+  const boost=effectValue(a,physical?'STRIKE_POWER':'SPELL_POWER',s.now);
+  if(boost){numerator*=BigInt(1000+boost);denominator*=1000n;}
+  if(d.damageBonus&&satisfies(t,s,d.damageBonus.when)){numerator*=BigInt(1000+d.damageBonus.permille);denominator*=1000n;}
   const shield=shieldOf(t.character),shieldLevel=proficiencyLevel(t.character,'weapon:shield');
   const canBlock=t===t0&&shield&&isActive(t)&&(physical||shield.blocksMagic);
   if(canBlock){
@@ -260,11 +335,25 @@ function damage(s:BattleState,a:CombatMember,t0:CombatMember,enemySide:Side,d:Sk
     }
   }
   const raw=Math.max(1,Number(roundHalfUp(numerator,denominator)));
-  const absorbed=Math.min(t.shieldHP,raw);
+  const familiarName=activeEffect(t,'FAMILIAR',s.now)?.label??'葦燈精';
+  const familiar=Math.min(effectValue(t,'FAMILIAR',s.now),raw);
+  if(familiar&&t.effects)delete t.effects.FAMILIAR;
+  const fractured=Math.min(t.shieldHP,d.shieldFracture??0);
+  t.shieldHP-=fractured;
+  const absorbed=Math.min(t.shieldHP,raw-familiar);
   t.shieldHP-=absorbed;
-  const actual=Math.min(t.character.currentHP,raw-absorbed);
+  const actual=Math.min(t.character.currentHP,raw-absorbed-familiar);
   t.character.currentHP-=actual;
-  log(s,{runner:a.character.id,kind:'HIT',target:t.character.id,skillId:x.skillId,token:x.token,detail:t!==t0?'掩護攔截。':absorbed?'部分傷害由結界吸收。':'命中。',damage:actual,absorbed,targetHP:t.character.currentHP});
+  const effects=[...(familiar?[`${familiarName}吸收 ${familiar} 傷害後消散。`]:[]),...(fractured?[`破除 ${fractured} 點結界。`]:[])];
+  if(d.onHit&&t.character.currentHP>0){
+    const applied=applyEffect(t,d.onHit,s);if(applied)effects.push(applied);
+  }
+  if(d.mpDrain&&t.character.currentHP>0){
+    const consumed=Math.min(t.character.currentMP,d.mpDrain);
+    if(consumed>0){t.character.currentMP-=consumed;effects.push(`消耗目標 ${consumed} MP。`);}
+  }
+  const detail=(t!==t0?'掩護攔截。':absorbed?'部分傷害由結界吸收。':'命中。')+effects.join('');
+  log(s,{runner:a.character.id,kind:'HIT',target:t.character.id,skillId:x.skillId,token:x.token,detail,damage:actual,absorbed:absorbed+familiar,...(familiar?{familiarAbsorbed:familiar}:{}),...(fractured?{barrierFractured:fractured}:{}),targetHP:t.character.currentHP});
   if(t.character.currentHP===0)setDowned(s,enemySide,t,x.token);
 }
 function resolve(s:BattleState,x:Action){
@@ -288,26 +377,40 @@ function resolve(s:BattleState,x:Action){
       if(!target){cancel(s,x,'原目標不再合法，或效果已無適用對象。');return;}
     }
     let healed:number|undefined;
-    if(skill.kind==='HEAL'){
-      healed=Math.min(maxHP(target.character)-target.character.currentHP,skill.power+Math.max(0,actor.character.attributes.WIS-10));
-      if(healed<=0){cancel(s,x,'沒有可治療的 HP。');return;}
-      target.character.currentHP+=healed;
+    let effectReport='';
+    const lead=target;
+    const targets=skill.radius===undefined?[lead]:[lead,...s[targetSide].filter(m=>m!==lead&&within(m,lead,skill.radius!)
+      &&(skill.areaShape!=='COLUMN'||m.column===lead.column)&&(skill.areaShape!=='ROW'||m.row===lead.row)&&legalTarget(s,actor,m,skill)).sort(sorted)];
+    const note=(m:CombatMember,report:string)=>{if(report)effectReport+=(targets.length>1?`${m.character.name}：`:'')+report;};
+    if(skill.kind==='EFFECT'){
+      for(const t of targets)note(t,augment(t,skill,s));
+      if(!effectReport){cancel(s,x,'狀態已存在或目標不適用。');return;}
+    }else if(skill.kind==='HEAL'){
+      healed=0;
+      for(const t of targets){
+        const n=Math.min(maxHP(t.character)-t.character.currentHP,skill.power+Math.max(0,actor.character.attributes.WIS-10));
+        if(n<=0)continue;
+        t.character.currentHP+=n;healed+=n;
+        note(t,(targets.length>1?`恢復 ${n} HP。`:'')+augment(t,skill,s));
+      }
+      if(healed===0){cancel(s,x,'沒有可治療的 HP。');return;}
     }else if(skill.kind==='WARD'){
-      target.shieldHP=skill.power;
+      for(const t of targets){
+        t.shieldHP=skill.power;
+        note(t,(targets.length>1?`建立 ${skill.power} 點結界。`:'')+augment(t,skill,s));
+      }
     }else if(skill.kind==='GUARD'){
       if(!s[x.side].some(m=>m!==actor&&isActive(m)&&within(m,actor,1))){cancel(s,x,'鄰近沒有可護衛的隊員。');return;}
       actor.guardUntil=s.now+3600;
     }else{
-      const targets=skill.radius===undefined?[target]:[target,...s[targetSide].filter(m=>m!==target&&within(m,target!,skill.radius!)
-        &&(skill.areaShape!=='COLUMN'||m.column===target!.column)&&legalTarget(s,actor,m,skill)).sort(sorted)];
       for(const t of targets)damage(s,actor,t,targetSide,skill,x,skill.radius===undefined);
     }
     const deltaQ=refresh(s,actor,skill.domain);
     log(s,{runner:x.actorId,kind:'RESOLVED',target:target.character.id,skillId:x.skillId,token:x.token,
-      detail:`${skill.name}已完成。`,domain:skill.domain,deltaQ,actorMP:actor.character.currentMP,targetHP:target.character.currentHP,...(healed!==undefined?{healed}:{})});
+      detail:`${skill.name}已完成。${effectReport}`,domain:skill.domain,deltaQ,actorMP:actor.character.currentMP,targetHP:target.character.currentHP,...(healed!==undefined?{healed}:{})});
   }
   s.pending=s.pending.filter(a=>a.token!==x.token);
-  actor.readyAt=s.now+d.recoveryMs;
+  actor.readyAt=s.now+Math.max(100,d.recoveryMs-effectValue(actor,'HASTE',s.now)+effectValue(actor,'RECOVERY_DELAY',s.now));
   actor.cooldowns[x.skillId]=s.now+d.cooldownMs;
 }
 function endBattle(s:BattleState,status:Exclude<BattleStatus,'ACTIVE'>,note:string){

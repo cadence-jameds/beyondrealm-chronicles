@@ -4,7 +4,7 @@ import {monsterSkills} from '../rules/monsters';
 import {maxHP} from '../rules/character';
 
 export type BattleSide = 'party'|'enemy'|'expedition';
-export type BattleTechnique = 'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD';
+export type BattleTechnique = 'PHYSICAL'|'MAGIC'|'HEAL'|'WARD'|'GUARD'|'EFFECT';
 export type BattleRecapAction = {
   actorSide?: BattleSide;
   targetSide?: BattleSide;
@@ -22,6 +22,8 @@ export type BattleRecapAction = {
   skill?: string;
   damage?: number;
   absorbed?: number;
+  familiarAbsorbed?: number;
+  barrierFractured?: number;
   healed?: number;
   mpCost?: number;
   targetHP?: number;
@@ -90,7 +92,7 @@ export function buildBattleJournal(
   // Engine append order is authoritative when more than one action has the same timestamp.
   const actions = battle.logs.map((event): BattleRecapAction => {
     const {id, kind, detail, at, target, skillId, runner, damage, absorbed, healed, mpCost,
-      targetHP, actorMP, exp, tacticTrace, token} = event;
+      familiarAbsorbed, barrierFractured, targetHP, actorMP, exp, tacticTrace, token} = event;
     const definition=skillId&&(Object.hasOwn(skills,skillId)?skills[skillId]:Object.hasOwn(monsterSkills,skillId)?monsterSkills[skillId as keyof typeof monsterSkills]:undefined);
     const basic=skillId==='basic'||enrich&&skillId==='attack';
     const attackToken=kind==='BLOCK'&&token?token.split(':hit:')[0]:token;
@@ -112,6 +114,8 @@ export function buildBattleJournal(
       ...(skill ? {skill} : {}),
       ...(damage === undefined ? {} : {damage}),
       ...(absorbed === undefined ? {} : {absorbed}),
+      ...(familiarAbsorbed===undefined?{}:{familiarAbsorbed}),
+      ...(barrierFractured===undefined?{}:{barrierFractured}),
       ...(healed === undefined ? {} : {healed}),
       ...(mpCost === undefined ? {} : {mpCost}),
       ...(targetHP === undefined || !partyIds.has(target ?? (kind === 'DOWNED' ? runner : '')) ? {} : {targetHP}),

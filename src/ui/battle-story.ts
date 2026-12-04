@@ -38,20 +38,25 @@ export function describeMoment(a:BattleRecapAction,b:BattleJournalView):Moment{
    const intro=intercepted&&a.target?a.target+'替同伴掩護。':'';
    if(miss)return result('落空','neutral',intro+actor+'的'+skill+'沒有命中'+target+'。',intercepted?18:0);
    if(a.damage===undefined)return result('攻防',tone,intro+actor+'以'+skill+'擊中'+target+'。');
-   if(a.damage===0&&(a.absorbed??0)>0)return result('結界吸收','ward',intro+actor+'的'+skill+'打在'+target+'的結界上。結界吸收 '+a.absorbed+' 點傷害，這一擊沒有傷到生命。',34);
-   const barrier=a.absorbed&&a.absorbed>0?'，結界另外吸收 '+a.absorbed+' 點':'';
-   return result(allyTarget?'受傷':'命中',tone,intro+actor+'的'+skill+'擊中'+target+'，造成 '+a.damage+' 點傷害'+barrier+'。',a.damage>0?14+Math.min(15,a.damage):0);
+   const familiar=a.familiarAbsorbed??0, shell=Math.max(0,(a.absorbed??0)-familiar);
+   const notes=a.detail.replace(/^(掩護攔截。|部分傷害由結界吸收。|命中。)/,'');
+   const protection=shell?'，結界另外吸收 '+shell+' 點':'';
+   if(a.damage===0&&shell>0&&!familiar)return result('結界吸收','ward',intro+actor+'的'+skill+'打在'+target+'的結界上。結界吸收 '+shell+' 點傷害，這一擊沒有傷到生命。'+notes,34);
+   if(a.damage===0&&familiar>0)return result('守護吸收','ward',intro+actor+'的'+skill+'沒有傷到'+target+'的生命'+protection+'。'+notes,34);
+   return result(allyTarget?'受傷':'命中',tone,intro+actor+'的'+skill+'擊中'+target+'，造成 '+a.damage+' 點傷害'+protection+'。'+notes,a.damage>0?14+Math.min(15,a.damage):0);
   }
   case 'BLOCK':
    return result('格擋','ward',actor+'用盾格擋'+target+'的'+skill+'，減輕這一擊。',38);
   case 'RESOLVED':{
    const switched=a.startedTarget?'原本選中'+a.startedTarget+'，改對'+target+'出手。':'';
+   const effectDetail=a.detail.includes('已完成。')?a.detail.slice(a.detail.indexOf('已完成。')+4):'';
    if(a.healed!==undefined){
     const now=a.targetHP;
     const health=now!==undefined?'（'+Math.max(0,now-a.healed)+' → '+now+' HP）':'';
-    return result('治療','heal',switched+actor+'施放'+skill+'，為'+target+'回復 '+a.healed+' 點生命'+health+'。',48);
+    return result('治療','heal',switched+actor+'施放'+skill+'，為'+target+'回復 '+a.healed+' 點生命'+health+'。'+effectDetail,48);
    }
    if(a.technique==='WARD')return result('結界','ward',switched+actor+'為'+target+'施放'+skill+(a.barrier!==undefined?'，張開可吸收 '+a.barrier+' 點傷害的結界':'')+'。',29);
+   if(a.technique==='EFFECT')return result(allyTarget?'支援':'弱化',allyTarget?'ward':'attack',switched+actor+'對'+target+'施放'+skill+'。'+effectDetail,31);
    if(a.technique==='GUARD')return result('掩護','ward',actor+'使用'+skill+'，開始護衛近旁的同伴。',29);
    return result('收招','neutral',switched+actor+'完成'+skill+'。',switched?20:0);
   }
@@ -95,7 +100,7 @@ export function battleStory(b:BattleJournalView){
  }
  // Keep the opening, any rescue outcome, and distinct substantial swings. Render in event order.
  const chosen:number[]=[];
- const opening=activity.findIndex(x=>['命中','受傷','格擋','結界吸收'].includes(x.label));
+ const opening=activity.findIndex(x=>['命中','受傷','格擋','結界吸收','守護吸收'].includes(x.label));
  if(opening!==-1)chosen.push(opening);
  if(b.outcome==='ACTIVE'){
   for(let i=activity.length-1;i>=0&&chosen.length<3;i--)if(activity[i]!.weight>=14&&!chosen.includes(i))chosen.push(i);

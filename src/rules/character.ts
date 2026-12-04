@@ -1,10 +1,11 @@
-import {attributeKeys,domains,equipment,equipmentSlots,skills,talents,weaponDomains,RULES_VERSION} from './catalog';
+import {attributeKeys,domains,equipment,equipmentSlots,fists,skills,talents,weaponDomains,RULES_VERSION} from './catalog';
 import type {Attribute,Attributes,Domain,Element,EquipmentDefinition,Slot,TalentId} from './catalog';
 import {INV_G_Q,PROTOTYPE_PROFICIENCY_TABLE_SHA256} from './proficiency-table';
 import {deriveRng,sampleRange} from '../kernel/rng';
 import {assertMachineId} from '../kernel/canonical';
 import {applyProficiency,proficiencyCostQ,proficiencyDeltaQ,validatedInvG} from '../kernel/proficiency';
 import type {ProficiencyModifier} from '../kernel/proficiency';
+import {assertGearRoll,effectiveEquipment,gearBonuses,type GearBonuses,type GearRoll} from './gear-loot';
 
 const invGBytes=new Uint8Array(INV_G_Q.length*4);
 const invGView=new DataView(invGBytes.buffer);
@@ -24,7 +25,10 @@ export type Character = {
   baseHP:number; baseMP:number; growth:GrowthRecord[];
   currentHP:number; currentMP:number; lifeState:LifeState; injuryGrade:Injury; traumaLoad:number;
   element:Element; recoveryJobId?:string;
-  equipped:Partial<Record<Slot,string>>; learned:string[];
+  equipped:Partial<Record<Slot,string>>;
+  /** Derived mirror of an equipped inventory instance, keyed by its first occupied slot. Omit for older equipment. */
+  equippedRolls?:Partial<Record<Slot,GearRoll>>;
+  learned:string[];
   proficiency:Partial<Record<Domain,Proficiency>>;
 };
 export type CharacterInit={id:string;name:string;seed:number|string;protagonist?:boolean;species?:string;talents?:readonly [TalentId,TalentId];attributes?:Attributes;gear?:readonly string[];learned?:readonly string[];element?:Element;baseHP?:number;baseMP?:number;currentHP?:number;currentMP?:number};
@@ -73,8 +77,8 @@ export function createCharacter(init:CharacterInit):Character{
   if(!isNonnegative(hp)||!isNonnegative(mp)||hp>maxHP(c)||mp>maxMP(c))throw new RangeError('非法初始 HP 或 MP');
   return {...c,currentHP:hp,currentMP:mp};
 }
-export function maxHP(c:Character){return Math.max(1,c.baseHP+c.growth.reduce((a,r)=>a+r.hp,0)+Math.floor((600*(c.attributes.VIT-10)+45)/90));}
-export function maxMP(c:Character){return Math.max(0,c.baseMP+c.growth.reduce((a,r)=>a+r.mp,0)+6*(c.attributes.WIS-10)+2*(c.attributes.INT-10));}
+export function maxHP(c:Character){return Math.max(1,c.baseHP+c.growth.reduce((a,r)=>a+r.hp,0)+Math.floor((600*(c.attributes.VIT-10)+45)/90)+equippedRollBonuses(c).maxHP);}
+export function maxMP(c:Character){return Math.max(0,c.baseMP+c.growth.reduce((a,r)=>a+r.mp,0)+6*(c.attributes.WIS-10)+2*(c.attributes.INT-10)+equippedRollBonuses(c).maxMP);}
 /** Integer search implements ceil(100*((L+11)/12)^(33/20)) exactly. */
 function exactLevelExp(level:number){
   if(level===100)return 0;
@@ -133,17 +137,70 @@ export function equipReason(c:Character,itemId:string):string|null{
   if(c.lifeState!=='ALIVE'||c.recoveryJobId)return '角色目前不可裝備';
   return meets(c,item.min)?null:'屬性未達裝備需求';
 }
-/** Mutates no ledger: caller atomically moves real equipment records and their displaced counterparts. */
-export function equip(c:Character,itemId:string):Character{
-  const why=equipReason(c,itemId);if(why)throw new Error(why);
-  const item=equipment[itemId]!;
-  const removed=new Set(item.slots.flatMap(k=>c.equipped[k]===undefined?[]:[c.equipped[k]]));
-  const equipped:Character['equipped']={};
-  for(const slot of equipmentSlots){const old=c.equipped[slot];if(old&&!removed.has(old))equipped[slot]=old;}
-  for(const slot of item.slots)equipped[slot]=itemId;
-  return {...c,equipped};
+function wear(c:Character,equipped:Character['equipped'],equippedRolls:NonNullable<Character['equippedRolls']>):Character{
+  const {equippedRolls:_old,...rest}=c;
+  const next:Character={...rest,equipped,...(Object.keys(equippedRolls).length?{equippedRolls}:{})};
+  // No item swap heals or restores MP. If a capacity bonus is removed, cap both at the new maxima.
+  return {...next,currentHP:Math.min(next.currentHP,maxHP(next)),currentMP:Math.min(next.currentMP,maxMP(next))};
 }
-export function equippedGear(c:Character):EquipmentDefinition[]{return [...new Set(Object.values(c.equipped))].map(id=>equipment[id]).filter((a):a is EquipmentDefinition=>!!a);}
+function replace(c:Character,itemId:string,item:EquipmentDefinition,roll?:GearRoll):Character{
+  const removed=new Set(item.slots.flatMap(k=>c.equipped[k]===undefined?[]:[c.equipped[k]]));
+  const equipped:Character['equipped']={}, equippedRolls:NonNullable<Character['equippedRolls']>={};
+  for(const slot of equipmentSlots){
+    const old=c.equipped[slot], oldRoll=c.equippedRolls?.[slot];
+    if(old&&!removed.has(old)){equipped[slot]=old;if(oldRoll)equippedRolls[slot]=oldRoll;}
+  }
+  for(const slot of item.slots)equipped[slot]=itemId;
+  if(roll){assertGearRoll(itemId,item,roll);equippedRolls[item.slots[0]!]=structuredClone(roll);}
+  return wear(c,equipped,equippedRolls);
+}
+/** Mutates no ledger: caller checks identification and atomically moves the real equipment instances. */
+export function equip(c:Character,itemId:string,roll?:GearRoll):Character{
+  const why=equipReason(c,itemId);if(why)throw new Error(why);
+  return replace(c,itemId,equipment[itemId]!,roll);
+}
+export function withoutEquipped(c:Character,itemId:string):Character {
+  const equipped={...c.equipped}, equippedRolls={...c.equippedRolls};
+  for(const slot of equipmentSlots){
+    if(equipped[slot]===itemId){delete equipped[slot];delete equippedRolls[slot];}
+  }
+  return wear(c,equipped,equippedRolls);
+}
+export function equippedGear(c:Character):EquipmentDefinition[]{
+  const out:EquipmentDefinition[]=[];
+  for(const slot of equipmentSlots){
+    const id=c.equipped[slot],def=id&&owns(equipment,id)?equipment[id]:undefined;
+    if(def&&def.slots[0]===slot)out.push(effectiveEquipment(def,c.equippedRolls?.[slot]));
+  }
+  return out;
+}
+export function equippedRollBonuses(c:Character):GearBonuses{
+  const sum=gearBonuses(undefined);
+  if(!c.equippedRolls)return sum;
+  for(const slot of equipmentSlots){
+    const id=c.equipped[slot],def=id&&owns(equipment,id)?equipment[id]:undefined;
+    if(def?.slots[0]!==slot)continue;
+    const bonus=gearBonuses(c.equippedRolls?.[slot]);
+    for(const key of Object.keys(sum) as (keyof GearBonuses)[])sum[key]+=bonus[key];
+  }
+  return sum;
+}
+export interface GearLoadoutStats {
+  attack:number; hitPeriodMs:number; accuracyPPM:number; physicalDefense:number;magicDefense:number;maxHP:number;maxMP:number;shieldQualityPPM:number;magicBlock:boolean;spellPower:number
+}
+export function gearLoadoutStats(c:Character):GearLoadoutStats {
+  const gear=equippedGear(c),weapon=gear.find(d=>d.weapon)?.weapon??fists, shield=gear.find(d=>d.shield)?.shield;
+  return {attack:weapon.dmg,hitPeriodMs:weapon.durationMs,accuracyPPM:weapon.accuracyPPM??0,physicalDefense:gear.reduce((sum,d)=>sum+(d.armor??0),0),
+    magicDefense:gear.reduce((sum,d)=>sum+(d.mdef??0),0),maxHP:maxHP(c),maxMP:maxMP(c),shieldQualityPPM:shield?.qualityPPM??0,magicBlock:shield?.blocksMagic??false,
+    spellPower:equippedRollBonuses(c).spellPower};
+}
+/** Pure read-only whole-loadout preview, including any two-hand displacement. Does not bypass equip guards. */
+export function compareWornGear(c:Character,itemId:string,roll?:GearRoll):{before:GearLoadoutStats;after:GearLoadoutStats;displaced:string[];reason:string|null}{
+  if(!owns(equipment,itemId))throw new Error('找不到裝備');
+  const before=gearLoadoutStats(c),next=replace(c,itemId,equipment[itemId]!,roll),after=gearLoadoutStats(next);
+  const displaced=[...new Set(equipment[itemId]!.slots.flatMap(slot=>c.equipped[slot]?[c.equipped[slot]!]:[]))];
+  return {before,after,displaced,reason:equipReason(c,itemId)};
+}
 export function learnReason(c:Character,skillId:string):string|null{
   const skill=owns(skills,skillId)?skills[skillId]:undefined;
   if(!skill)return '找不到技藝';
@@ -208,7 +265,6 @@ export function assertCharacterState(c:Character):void{
   valid(Number.isInteger(c.hpGrowthTrait)&&c.hpGrowthTrait>=-10&&c.hpGrowthTrait<=10&&Number.isInteger(c.mpGrowthTrait)&&c.mpGrowthTrait>=-40&&c.mpGrowthTrait<=40,'成長傾向');
   valid(positiveInt(c.baseHP)&&isNonnegative(c.baseMP)&&Array.isArray(c.growth)&&c.growth.length===c.characterLevel-1&&
     c.growth.every((x,n)=>x.level===n+2&&Number.isInteger(x.hp)&&x.hp>=2&&x.hp<=7&&Number.isInteger(x.mp)&&x.mp>=0&&x.mp<=2),'自然成長');
-  valid(isNonnegative(c.currentHP)&&c.currentHP<=maxHP(c)&&isNonnegative(c.currentMP)&&c.currentMP<=maxMP(c),'HP／MP');
   valid(Array.isArray(c.learned)&&new Set(c.learned).size===c.learned.length&&c.learned.every(id=>owns(skills,id)),'習得技藝');
   const slots=equipmentSlots;
   valid(Object.keys(c.equipped).every(slot=>slots.includes(slot as Slot)),'裝備欄');
@@ -218,6 +274,18 @@ export function assertCharacterState(c:Character):void{
     const e=owns(equipment,item)?equipment[item]:undefined;
     valid(e&&e.slots.includes(slot)&&e.slots.every(v=>c.equipped[v]===item)&&meets(c,e.min),'裝備占用');
   }
+  if(c.equippedRolls!==undefined){
+    valid(c.equippedRolls!==null&&typeof c.equippedRolls==='object'&&!Array.isArray(c.equippedRolls)&&Object.keys(c.equippedRolls).length>=1,'裝備詞綴索引');
+    const rolls=new Set<string>();
+    for(const [slot,roll] of Object.entries(c.equippedRolls)){
+      const id=c.equipped[slot as Slot], def=id&&owns(equipment,id)?equipment[id]:undefined;
+      valid(slots.includes(slot as Slot)&&def?.slots[0]===slot&&roll!==undefined,'裝備詞綴欄位');
+      assertGearRoll(id!,def!,roll);
+      valid(!rolls.has(roll.id),'重複裝備實例');
+      rolls.add(roll.id);
+    }
+  }
+  valid(isNonnegative(c.currentHP)&&c.currentHP<=maxHP(c)&&isNonnegative(c.currentMP)&&c.currentMP<=maxMP(c),'HP／MP');
   for(const [domain,state] of Object.entries(c.proficiency)){
     valid(domains.includes(domain as Domain),'未知熟練領域');
     applyProficiency(state,0);

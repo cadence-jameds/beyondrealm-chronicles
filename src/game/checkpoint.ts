@@ -1,3 +1,4 @@
+import {assertGearIdentityTransition} from '../rules/gear-loot';
 import {commandRequestHash,deriveEventId,eventFingerprint,isMachineId,validateCommandIdentity,validateEventEnvelope,compareEvent,type Timeline,type TimelineCommand,type EventEnvelope,type TerminalEvent,type ControlAudit} from '../kernel';
 import {data,emptySnapshot,hashFields,makeRow,object,StorageFault,type DataObject,type PrototypeContract,type Row,type Snapshot,type StoreName} from '../storage';
 import {CONTENT,ITEMS} from './content';
@@ -84,7 +85,7 @@ export const contract:PrototypeContract={
    if(!object(row.data.value)||row.data.value.id!==row.recordId)fail('實體身分不符');
   }
  },
- validateSnapshot(s){
+ validateSnapshot(s,prior){
   const m=s.manifest[0]!.data,old=m.saveSchemaVersion===OLD_SCHEMA;
   for(const [k,v] of Object.entries(versionPins))if(m[k]!== (old&&k==='saveSchemaVersion'?OLD_SCHEMA:old&&k==='contentVersion'?CONTENT:v))fail('原型版本不相容');
   if(Object.values(s).some(rows=>rows.some(r=>r.recordSchemaVersion!==m.saveSchemaVersion)))fail('不同版本的 checkpoint 不可混用');
@@ -93,6 +94,7 @@ export const contract:PrototypeContract={
   if(!Number.isSafeInteger(t.trustedWallUtcMs)||!Number.isSafeInteger(t.nextCommandSequence)||!Number.isSafeInteger(t.nextControlSequence))fail('時鐘狀態非法');
   if(g.archive.length>20||s.activeExpedition.length>2||s.rngStreams.length!==(g.battle?1:0)||s.chronicleIndex.length>1)fail('遠征唯一性或日誌保留錯誤');
   validateGame(g);
+  if(prior)assertGearIdentityTransition(keyed<Game["items"][string]>(prior.items,wrapped),g.items);
   if(g.starterKit!==undefined&&g.starterKit!==true||g.reportExpedition!==undefined&&g.reportExpedition!==g.active?.plan.expeditionId||g.storyExpedition!==undefined&&g.storyExpedition!==g.reportExpedition)fail('原型內容標記不符');
   const ids=new Set<string>(), ordinals=new Set<string>();
   for(const e of t.pendingEvents){

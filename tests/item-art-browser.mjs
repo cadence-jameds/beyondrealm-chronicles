@@ -33,7 +33,7 @@ try{
  };
  const fit=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
  const nav=key=>page.locator('.br-main-nav [data-route="'+key+'"]').click();
- const snap=name=>page.locator('main').screenshot({path:path.join(out,name+'.png'),animations:'disabled'});
+ const snap=name=>page.screenshot({path:path.join(out,name+'.png'),animations:'disabled'});
  const accept=()=>page.getByRole('dialog').locator('button[type=submit]').click();
  const bag=async()=>{
   await nav('town');await page.locator('.br-town-tile[data-route=bag]').click();

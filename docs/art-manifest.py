@@ -117,6 +117,26 @@ atlas.update({
 })
 items.update({'amber-apple':'琥珀蘋果','echo-slate':'回音板岩','moon-reed':'月光蘆葦','star-fragment':'墜星碎片'})
 atlas.update(dict.fromkeys('amber-apple echo-slate moon-reed star-fragment'.split(),'loot-v3'))
+# Skills revision: isolated watercolor sprite atlases, with local sources.
+atlas.update({
+ **dict.fromkeys('creek-jet granite-drill cinder-fan wind-lance iron-breath lookout-eye'.split(),'skill-atlas-elements'),
+ **dict.fromkeys('ember-edge reed-familiar hollow-hex stone-softener mirage-veil dawn-ray'.split(),'skill-atlas-arcana'),
+ **dict.fromkeys('shelter-vow bridging-light brace-shot broad-cleave low-kick'.split(),'skill-atlas-tactics'),
+})
+alt.update({
+ 'abilities/creek-jet':'水澗矢','abilities/granite-drill':'鑿岩術','abilities/cinder-fan':'扇焰術',
+ 'abilities/wind-lance':'風楔術','abilities/iron-breath':'鋼息','abilities/lookout-eye':'守望之眼',
+ 'abilities/ember-edge':'火紋附刃','abilities/reed-familiar':'葦燈精','abilities/hollow-hex':'空心咒',
+ 'abilities/stone-softener':'軟石鍊成','abilities/mirage-veil':'蜃影薄幕','abilities/dawn-ray':'曙光祈擊',
+ 'abilities/shelter-vow':'庇護之誓','abilities/bridging-light':'橋燈祈禱','abilities/brace-shot':'穩弓射擊',
+ 'abilities/broad-cleave':'寬刃橫斬','abilities/low-kick':'低踢',
+})
+binding_file=base/'art-source'/'complete-bindings.json'
+complete_bindings=json.loads(binding_file.read_text()) if binding_file.exists() else {}
+for asset,binding in complete_bindings.items():
+ group,slug=asset.split('.',1)
+ if binding.get('name'): alt[f'{group}/{slug}']=binding['name']
+ if binding.get('source'): atlas[slug]=binding['source']
 rows = []
 for f in sorted(root.glob('*/*')):
  if not f.is_file() or f.suffix not in {'.webp','.svg','.png'}:
@@ -146,6 +166,9 @@ for f in sorted(root.glob('*/*')):
   mime='image/webp'
   source=f'專案使用 OpenAI 生成之原創繪本插圖；風格參考取自授權規格包 SHA256 {spec_hash}；來源組：{atlas.get(f.stem,group)}'
   change='來源構圖分切／本機 WebP 最佳化'
+  if complete_bindings.get(f'{group}.{f.stem}',{}).get('method')=='catalog-composite':
+   source=f'原創水彩符號母圖 {atlas[f.stem]}；依領域、效果、範圍及傳授階段組成之可重製圖示'
+   change='共用符號母圖與規則辨識標記；不宣稱每款均為獨立手繪'
  name=alt.get(key) or portrait.get(f.stem) or items.get(f.stem) or ''
  content=re.sub(r'^(recruit|npc)-',r'\1.',f.stem)
  if group=='items':content={'sword':'rust-sword','shield':'wood-shield','bow':'shortbow','armor':'linen-coat'}.get(content,content)
@@ -158,7 +181,7 @@ for f in sorted(root.glob('*/*')):
  'fallback':'art/brand/compass.svg' if group != 'brand' else None, 'usedOn':defaults[group]}
  rows.append(row)
 assert len(rows)==len({r['assetId'] for r in rows})
-manifest={'version':'v3','assetRoot':'public','sourceSpec':'BRC-GDD-v0.6.1-PROTOTYPE-MASTER','assets':rows}
+manifest={'version':'v4','assetRoot':'public','sourceSpec':'BRC-GDD-v0.6.1-PROTOTYPE-MASTER','assets':rows}
 text=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'
 (base/'docs'/'art-manifest.json').write_text(text,encoding='utf-8')
 (root/'asset-manifest.json').write_text(text,encoding='utf-8')
@@ -208,3 +231,40 @@ if __import__('sys').argv[1:] == ['--verify-v3']:
  covered={n for row in rows if isinstance(row['contentId'],list) for n in row['contentId']}
  assert len(covered)==75, covered
  print('v0.3 layout coverage: 75/75 map node art references including 28 new nodes.')
+
+if __import__('sys').argv[1:] == ['--verify-skills']:
+ expected={f'abilities.{slug}' for slug,src in atlas.items() if src.startswith('skill-atlas-')}
+ assert len(expected)==17
+ current={i['assetId']:i for i in rows}
+ assert not (expected-current.keys()), f'Missing skill art: {sorted(expected-current.keys())}'
+ assert len({current[key]['sha256'] for key in expected})==17
+ for key in expected:
+  a=current[key]
+  assert a['mime']=='image/webp' and (a['width'],a['height'])==(256,256) and a['alt']
+  assert (base/'art-source'/f"{atlas[key.split('.',1)[1]]}.webp").is_file(),a
+ print('Skills art coverage: 17/17 unique alpha WebP icons and verified original atlases.')
+
+if __import__('sys').argv[1:2] == ['--verify-complete-art']:
+ current={i['assetId']:i for i in rows}
+ expected={f'items.book-{d}' for d in 'earth water fire wind enhance barrier perception enchant summon curse alchemy illusion explore faith-attack faith-healing faith-support'.split()}
+ assert expected <= complete_bindings.keys()
+ assert set(complete_bindings) <= current.keys()
+ for aid,r in complete_bindings.items():
+  a=current[aid]
+  assert r['source']=='weapon-held' or (base/'art-source'/f"{r['source']}.webp").is_file(),r
+  assert a['mime']=='image/webp' and a['width']==a['height']==256,a
+ hashes={current[k]['sha256'] for k in expected}
+ assert len(hashes)==16
+ composed={k for k,r in complete_bindings.items() if r['method']=='catalog-composite'}
+ gear={k for k in complete_bindings if k.startswith('items.')}-expected
+ print(f'Complete art coverage: {len(expected)} dedicated books, {len(gear)} dedicated gear/slot icons, {len(composed)} semantic skill WebPs, {len({current[k]["sha256"] for k in composed})} distinct composite hashes.')
+
+ catalog_path=__import__('sys').argv[2:]
+ if catalog_path:
+  assert len(catalog_path)==1
+  skills=json.loads(Path(catalog_path[0]).read_text())
+  skill_ids={f'abilities.{i}' for i in skills}
+  assert skill_ids<=current.keys(),f'Missing exact skill artwork: {sorted(skill_ids-current.keys())}'
+  assert composed<=skill_ids
+  assert len(gear)==34
+  print(f'Exact runtime skill list: {len(skill_ids)}/{len(skill_ids)} (dedicated {len(skill_ids-composed)}; composites {len(composed)}).')

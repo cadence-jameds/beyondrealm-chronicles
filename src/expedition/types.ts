@@ -1,3 +1,4 @@
+import type {Domain} from '../rules/catalog';
 export const REGION_IDS = ['mine','meadow','willow','ruins','ferry','ridge','orchard','quarry','marsh','observatory'] as const;
 export type RegionId = typeof REGION_IDS[number];
 export type NodeId = `${RegionId}.n${string}`;
@@ -34,10 +35,12 @@ export type PlanInput = {
   formationSnapshot?: readonly { characterId:string; row:number; column:number }[];
   loadoutSnapshot?: Readonly<Record<string, readonly string[]>>;
   tacticSnapshot?: Readonly<Record<string, readonly string[]>>;
+  lootEdition?: 'adventure-loot-v1';
+  fieldSkillSnapshot?: Readonly<Record<string,readonly string[]>>;
   retreatAtHpPercent?: number; maxExpeditionMs?: number;
   regionId?: RegionId; originTownId?: string; worldRoute?: readonly string[]; worldLegs?: readonly TransitLeg[]; transitMs?: number;
 };
-type ExpansionPlanKeys = 'regionId'|'originTownId'|'worldRoute'|'worldLegs'|'transitMs';
+type ExpansionPlanKeys = 'lootEdition'|'fieldSkillSnapshot'|'regionId'|'originTownId'|'worldRoute'|'worldLegs'|'transitMs';
 export type ExpeditionPlan = Required<Omit<PlanInput,ExpansionPlanKeys>> & Pick<PlanInput,ExpansionPlanKeys> & {
   dungeonId: RegionId; objectiveId: string; outboundNodes: readonly NodeId[];
   estimatedTravelMs: number; rulesetVersion: string; contentVersion: string;
@@ -69,8 +72,13 @@ export type Expedition = {
   abortReason: EndReason | null; endReason: EndReason | null; settlementId: string | null; termination: Termination;
   objectiveMet: boolean; cargoItemIds: readonly string[]; latestDueOrdinal: number; transitionOrdinal: number; logOrdinal: number; restCount: number; potionUses: number; restMode: 'REST' | 'POTION' | null;
   lastRationAt: number;
+  fieldAction?: FieldAction;
+  fieldSkillUses?: readonly string[];
 };
+export type FieldAction = {id:string;nodeId:NodeId;characterId:string;skillId:string;discovered:readonly NodeId[]};
+export type FieldCaster = {characterId:string;mp:number;maxMP:number;hp?:number;maxHP?:number};
 export type ExpeditionContext = {
+  fieldCasters?: readonly FieldCaster[];
   facts?: WorldFacts;
   rations?: number; toolkits?: number; bandages?: number; potions?: number;
   engineerAvailable?: boolean; rested?: boolean; hpPercent?: number; mpPercent?: number;
@@ -91,5 +99,7 @@ export type ExpeditionEffect =
   | { type:'USE_SUPPLY'; id:string; at:number; itemId:SupplyId; quantity:number }
   | { type:'DOWNS'; id:string; at:number; characterIds:readonly string[]; first:boolean }
   | { type:'RECOVERY'; id:string; at:number; characterIds:readonly string[]; mode:'STABILIZE'|'PROTECTED'|'REST'|'FIELD_MP'|'POTION' }
+  | { type:'FIELD_SKILL_COST'; id:string; at:number; characterId:string; skillId:string; mp:number }
+  | { type:'FIELD_SKILL_COMPLETE'; id:string; at:number; characterId:string; skillId:string; domain:Domain; restoreHP?:number; restoreMP?:number }
   | { type:'SETTLE'; at:number; settlement:Settlement };
 export type Transition = { state: Expedition; effects: ExpeditionEffect[] };

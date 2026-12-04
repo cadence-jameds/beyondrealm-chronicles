@@ -2,6 +2,7 @@ import { assertMachineId, entityId } from '../kernel/canonical';
 import { deriveRng, sampleRange } from '../kernel/rng';
 import { EDGES, ENTRY, LIFT, MINUTE, OUTDOOR_EDGE_MS } from './map';
 import {graphEdge, graphNode, graphOutbound, graphPathCost, graphPathToEntry, regionGraph} from './regions';
+import {pinFieldSkills,selectFieldSkill,fieldSkillRules} from './field-skills';
 import {estimateExpedition} from './estimate';
 import {EXPEDITION_TUNING as T} from './tuning';
 import { RULES_VERSION } from '../rules/catalog';
@@ -11,6 +12,7 @@ export * from './types';
 export * from './map';
 export * from './regions';
 export * from './estimate';
+export { fieldSkillRules } from './field-skills';
 
 export { EXPEDITION_TUNING } from './tuning';
 
@@ -65,11 +67,13 @@ export function makePlan(input:PlanInput,facts:WorldFacts={}):ExpeditionPlan {
       input.worldLegs.some((leg,i)=>leg.from!==world[i]||leg.to!==world[i+1]||!Number.isSafeInteger(leg.ms)||leg.ms<=0)||
       input.worldLegs.reduce((sum,leg)=>sum+leg.ms,0)!==transit) throw new Error('INVALID_EXPEDITION_WORLD_TRANSIT');
   }
+  if(input.lootEdition!==undefined&&input.lootEdition!=='adventure-loot-v1') throw new Error('INVALID_EXPEDITION_LOOT_EDITION');
+  const field=pinFieldSkills(input.fieldSkillSnapshot,input.partyCharacterIds);
   const route=graphOutbound(region.id,input.targetDepth,input.routePreference,p,useShortcut);
   const travel=estimateExpedition({...input,explorationPurpose:p,useShortcut},facts);
   // Legacy estimatedTravelMs omits the preparation and settlement ticks. Its persisted bytes stay intact.
   const planningBoundary=travel.outboundMs+travel.routeMs+travel.exploreMs+travel.returnMs;
-  return {...input,...(input.worldRoute?{worldRoute:[...input.worldRoute]}:{}),...(input.worldLegs?{worldLegs:input.worldLegs.map(leg=>({...leg}))}:{}), saveId:input.saveId??'prototype', partyCharacterIds:[...input.partyCharacterIds],
+  return {...input,...field,...(input.worldRoute?{worldRoute:[...input.worldRoute]}:{}),...(input.worldLegs?{worldLegs:input.worldLegs.map(leg=>({...leg}))}:{}), saveId:input.saveId??'prototype', partyCharacterIds:[...input.partyCharacterIds],
     formationSnapshot:formation.map(c=>({...c})), loadoutSnapshot:copyLists(input.loadoutSnapshot), tacticSnapshot:copyLists(input.tacticSnapshot),
     explorationPurpose:p,explorationPolicy:policy,cargoPolicy:cargo,useShortcut,supplyManifestIds:[...input.supplyManifestIds??[]],
     retreatAtHpPercent,maxExpeditionMs,dungeonId:region.id, objectiveId:p==='CHALLENGE'?`${region.id}:defeat-${region.guardian}`:`${region.id}:${p.toLowerCase()}:b${input.targetDepth}`,
@@ -231,7 +235,8 @@ function continueOutbound(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContex
   s.routeIndex++;
   move(s,e,now,next,false,s.plan.useShortcut||has(ctx,'ElevatorRepaired'));
 }
-function finishSurvey(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
+function finishSurvey(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext,workReductionMs=0){
+  const work=(ms:number)=>Math.max(1000,ms-workReductionMs);
   const id=s.currentNodeId;
   if(id===null) throw new Error('EXPEDITION_NODE_REQUIRED');
   s.surveyed=[...s.surveyed,id];
@@ -250,7 +255,7 @@ function finishSurvey(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
       if((ctx.toolkits??0)>0){
         use(e,s,'toolkit');
         s.mechanism='EXAMINE_BELL_WITH_TOOL';
-        schedule(s,'EVENT_HANDLING',T.bellInvestigationMs);
+        schedule(s,'EVENT_HANDLING',work(T.bellInvestigationMs));
         s.visitedEventAttemptIds=[...s.visitedEventAttemptIds,entityId(s.plan.saveId,'mechanism-attempt',[s.plan.expeditionId,id,s.mechanism])];
         log(e,s,'explore','裝上墊片，打開卡死的鐘匣；先完成記錄，避免啟動守衛。');
         return;
@@ -273,12 +278,12 @@ function finishSurvey(s:Expedition,e:ExpeditionEffect[],ctx:ExpeditionContext){
     if(id==='mine.n06'){
       s.mechanism=hasTool?'CLEAR_WITH_TOOLS':'CLEAR_BY_HAND';
       if(hasTool) use(e,s,'toolkit');
-      schedule(s,'EVENT_HANDLING',hasTool?T.clearToolsMs:T.clearHandsMs);
+      schedule(s,'EVENT_HANDLING',work(hasTool?T.clearToolsMs:T.clearHandsMs));
       log(e,s,'explore',hasTool?'以工具清理坍塌礦道。':'嘗試徒手移開鬆動木材。');
     }else{
       s.mechanism=hasTool?'REPAIR_WITH_TOOLS':ctx.engineerAvailable?'REPAIR_ASSISTED':'INSPECT';
       if(hasTool) use(e,s,'toolkit');
-      schedule(s,'EVENT_HANDLING',hasTool?T.liftToolRepairMs:ctx.engineerAvailable?T.liftAssistedRepairMs:T.liftInspectMs);
+      schedule(s,'EVENT_HANDLING',work(hasTool?T.liftToolRepairMs:ctx.engineerAvailable?T.liftAssistedRepairMs:T.liftInspectMs));
       log(e,s,'explore',s.mechanism==='INSPECT'?'檢查升降機，記下缺少的修理工具。':'開始修理升降機。');
     }
     s.visitedEventAttemptIds=[...s.visitedEventAttemptIds,entityId(s.plan.saveId,'mechanism-attempt',[s.plan.expeditionId,id,s.mechanism])];
@@ -392,11 +397,39 @@ export function advance(state:Expedition,throughMs:number,ctx:ExpeditionContext=
         e.push({type:'START_BATTLE',at:s.at,encounter});
       }else{
         if(s.remainingNodeExploreMs!==0) throw new Error('EXPEDITION_EXPLORE_INCOMPLETE');
+        const field=selectFieldSkill(s,afterRations);
+        if(field){
+          const {action,rule}=field;
+          // If the new timed work would run past the expedition's outbound safety budget, do not start it.
+          if(s.at-s.plan.departureSimMs+rule.seconds*1000<s.plan.maxExpeditionMs){
+            s.fieldAction=action;
+            s.fieldSkillUses=[...(s.fieldSkillUses??[]),action.skillId];
+            e.push({type:'FIELD_SKILL_COST',id:entityId(s.plan.saveId,'field-skill-cost',[action.id]),at:s.at,characterId:action.characterId,skillId:action.skillId,mp:rule.mp});
+            log(e,s,'explore',`開始施放「${rule.name}」，消耗 ${rule.mp} MP，預計 ${rule.seconds} 秒。`);
+            schedule(s,'EVENT_HANDLING',rule.seconds*1000);
+            break;
+          }
+        }
         finishSurvey(s,e,afterRations);
       }
       break;
     }
     case 'EVENT_HANDLING': {
+      if(s.fieldAction){
+        const action=s.fieldAction, rule=fieldSkillRules[action.skillId];
+        delete s.fieldAction;
+        const caster=ctx.fieldCasters?.find(c=>c.characterId===action.characterId);
+        if(s.returnRequested||s.retreatLocked){beginReturn(s,e,afterRations);break;}
+        if(!rule||!caster||caster.hp===0){finishSurvey(s,e,afterRations);break;}
+        e.push({type:'FIELD_SKILL_COMPLETE',id:action.id,at:s.at,characterId:action.characterId,skillId:action.skillId,domain:rule.domain,
+          ...(rule.benefit==='HP'?{restoreHP:rule.amount}:{}),...(rule.benefit==='MP'?{restoreMP:rule.amount}:{})});
+        log(e,s,'explore',`完成「${rule.name}」。${rule.summary}`);
+        if(rule.benefit==='CLUE')fact(e,s,ctx,`${action.nodeId}:CLUE_CONFIRMED`,action.nodeId);
+        if(rule.benefit==='ADJACENT_DISCOVERY')for(const target of action.discovered)fact(e,s,ctx,`${target}:DISCOVERED`,target);
+        if(rule.benefit==='EXTRA_RESOURCE'&&!ctx.cargoFull)e.push({type:'DROP',id:entityId(s.plan.saveId,'field-skill-drop',[action.id]),at:s.at,occurrenceId:action.id,itemId:region.id==='mine'?'copper-ore':region.dropId,quantity:rule.amount});
+        finishSurvey(s,e,afterRations,rule.benefit==='SHORTER_WORK'?rule.amount:0);
+        break;
+      }
       const id=s.currentNodeId;
       if(id===null||!s.mechanism) throw new Error('UNKNOWN_MINE_MECHANISM');
       if(s.mechanism==='EXAMINE_BELL_WITH_TOOL'){
@@ -497,6 +530,7 @@ export function forceDowned(state:Expedition,now:number,characterIds:readonly st
   }else if(s.status==='ENCOUNTER'){
     s.blockedReason='已鎖定撤離；交戰中只執行必要掩護與救援。';
   }else if(s.status!=='RESCUING'&&s.status!=='DISENGAGING'){
+    delete s.fieldAction;
     schedule(s,'DISENGAGING',T.disengageMs);
   }
   return {state:s,effects};

@@ -10,7 +10,7 @@ const major: readonly [UiRoute, string, string][] = [
 const serviceNames: Record<Service, [string, string, string]> = {
  recruit:['永久招募','招募可長期同行的夥伴','party'], shop:['商店','交易裝備及補給','shop'],
  heal:['醫療與休養','照護受傷與疲憊的隊員','heal'], learn:['技能與學習','跨領域修習與培養','learn'],
- quests:['委託','查看證據與交付任務物資','journal'], bag:['本鎮城庫','檢視物資；角色身上的裝備請到隊伍','shop'],
+ quests:['冒險者工會','接取任務、交付物資與領取報酬','journal'], bag:['本鎮城庫','檢視物資；角色身上的裝備請到隊伍','shop'],
  tactics:['戰術編輯','設定隊員自動行動的條件','trip']
 };
 const iconPaths: Readonly<Record<string,string>> = {
@@ -60,6 +60,16 @@ const nav = (route:UiRoute,label:string,glyph='compass',style='',selected=false)
 export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  root.classList.add('br-app');
  const stage=document.createElement('div');stage.className='br-stage';root.replaceChildren(stage);
+ // Fixed mobile bars can grow with text scaling, translations and safe areas.
+ const mobileMeasure=new ResizeObserver(()=>{
+  const nav=stage.querySelector<HTMLElement>('.br-main-nav');
+  const footer=stage.querySelector<HTMLElement>('.br-plan-footer.is-final');
+  const navHeight=nav&&getComputedStyle(nav).position==='fixed'?nav.offsetHeight:0;
+  const reviewHeight=footer&&getComputedStyle(footer).position==='fixed'?footer.offsetHeight:0;
+  root.style.setProperty('--br-phone-nav-height',navHeight+'px');
+  root.style.setProperty('--br-phone-review-height',reviewHeight+'px');
+ });
+
  let model:GameView={version:'',phase:'loading'}, route:UiRoute='town', previousPhase:GameView['phase']='loading';
  let selectedPerson:string|undefined, selectedNode:string|undefined, mapMode:'world'|'dungeon'='world', selectedSlot:number|undefined;
  let destination:string|undefined, planStep=1, planDraft:UiArgs={};
@@ -73,7 +83,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  let draft: { action: UiAction; id: string; title: string; form?: HTMLDialogElement; returnFocus?: HTMLElement } | undefined;
  const desktopMedia=window.matchMedia('(min-width: 721px)');
  let teamExpanded:boolean|undefined;
- let alive=true;
+ let alive=true, shownMarkup='';
  const unconfirmed = new Map<string,string>();
  function intentKey(type:string,args:UiArgs):string {
   const normalize=(v:UiValue):UiValue=>Array.isArray(v)?v.map(normalize):v!==null&&typeof v==='object'?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,value])=>[k,normalize(value)])):v;
@@ -87,11 +97,14 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   return `<div class="br-action"><button class="br-button ${a.danger?'is-danger':''}" data-action="${key}" data-focus-key="${esc(a.type+':'+JSON.stringify(a.args??{}))}" ${a.disabledReason||pending?'disabled':''}>${esc(a.label)}</button>${a.disabledReason||a.detail?`<small>${esc(a.disabledReason??a.detail)}</small>`:''}</div>`;
  }
  const actions=(list:readonly UiAction[]|undefined):string=>list?.length?`<div class="br-actions">${list.map(action).join('')}</div>`:'';
+ function quality(c:UiCard|undefined):string {
+  return c&&(c.quality||c.identified===false)?`<span class="br-quality" data-quality="${esc(c.quality??'')}">${icon('compass')}${esc(c.quality??'')}${c.identified===false?(c.quality?' · 未鑑定':'未鑑定'):''}</span>`:'';
+ }
  function card(c:UiCard):string {
-  return `<article class="br-card ${c.tone?'is-'+cls(c.tone):''}">${c.icon==='item'?itemImage(c.image):localImage(c.image,'','br-card-image')}<div><h3>${esc(c.title)}</h3>${c.subtitle?`<p class="br-meta">${esc(c.subtitle)}</p>`:''}${c.description?`<p>${esc(c.description)}</p>`:''}${facts(c.facts)}${actions(c.actions)}</div></article>`;
+  return `<article class="br-card ${c.tone?'is-'+cls(c.tone):''}">${c.icon==='item'?itemImage(c.image):localImage(c.image,'','br-card-image')}<div><h3>${esc(c.title)}</h3>${quality(c)}${c.subtitle?`<p class="br-meta">${esc(c.subtitle)}</p>`:''}${c.description?`<p>${esc(c.description)}</p>`:''}${facts(c.facts)}${actions(c.actions)}</div></article>`;
  }
  function groupedCards(data:readonly UiCard[],fallback:string):string {
-  const matches=data.filter(c=>(!groupFilter||c.section===groupFilter)&&[c.title,c.subtitle,c.description,...(c.facts?.map(f=>f.value)??[])].join(' ').toLowerCase().includes(searchText.trim().toLowerCase()));
+  const matches=data.filter(c=>(!groupFilter||c.section===groupFilter)&&[c.title,c.subtitle,c.description,c.quality,c.identified===false?'未鑑定':'',...(c.facts?.map(f=>f.value)??[])].join(' ').toLowerCase().includes(searchText.trim().toLowerCase()));
   const groups=[...new Set(matches.map(c=>c.section??''))];
   return !groups.length?empty(fallback):groups.map(k=>`<section class="br-service-chapter">${k?`<h2>${esc(k)}</h2>`:''}${cards(matches.filter(c=>(c.section??'')===k),fallback)}</section>`).join('');
  }
@@ -127,19 +140,21 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   }).join('');
   const isMine=mapMode==='dungeon';
   const image=g.image??(!isMine?'./art/locations/world-map.webp':undefined);
+  const isWaypoint=(n:UiGraph['nodes'][number])=>!isMine&&(n.kind==='waypoint'||n.kind==='landmark');
   const marker=(n:UiGraph['nodes'][number],i:number)=>{
    const spot=`left:${x(n.x)*100/w}%;top:${y(n.y)*100/h}%`;
-   if(n.status==='unknown')return `<span class="br-map-point is-unknown" style="${spot}" aria-label="未知地點">?</span>`;
+   if(n.status==='unknown')return `<span class="br-map-point is-unknown ${isWaypoint(n)?'is-transit-dot':''}" style="${spot}" aria-label="未知地點">${isWaypoint(n)?'':'?'}</span>`;
    const kind=n.kind??(n.id==='town'?'town':n.id==='mine'?'dungeon':'waypoint');
-   return `<button class="br-map-point kind-${cls(kind)} is-${cls(n.status)} ${n.current?'is-current':''}" data-node="${i}" data-focus-key="node:${esc(n.id)}" style="${spot}" aria-pressed="${n.id===selectedNode}" aria-label="${esc(n.title+'，'+nodeStates[n.status]+(n.current?'，目前位置':''))}"><i aria-hidden="true">${icon(kind)}</i><span>${esc(n.title)}</span></button>`;
+   return `<button class="br-map-point kind-${cls(kind)} is-${cls(n.status)} ${n.current?'is-current':''} ${isWaypoint(n)?'is-transit-dot':'is-major-marker'}" data-node="${i}" data-focus-key="node:${esc(n.id)}" style="${spot}" aria-pressed="${n.id===selectedNode}" aria-label="${esc(n.title+'，'+nodeStates[n.status]+(n.current?'，目前位置':''))}"><i aria-hidden="true">${isWaypoint(n)?'':icon(kind)}</i>${isWaypoint(n)?'':`<span>${esc(n.title)}</span>`}</button>`;
   };
-  const pocketIndex=`<details class="br-map-index" ${mapIndexOpen?'open':''}><summary>已知地點清單（${known.size}）</summary><div>${g.nodes.map((n,i)=>n.status==='unknown'?'':`<button class="br-subtle" data-node="${i}" aria-pressed="${n.id===selectedNode}">${icon(n.kind??'map')} ${esc(n.title)}</button>`).join('')}</div></details>`;
+  const indexed=(n:UiGraph['nodes'][number])=>n.status!=='unknown'&&!isWaypoint(n);
+  const pocketIndex=`<details class="br-map-index" ${mapIndexOpen?'open':''}><summary>${isMine?'已知地點清單':'已知主要地點'}（${g.nodes.filter(indexed).length}）</summary><div>${g.nodes.map((n,i)=>!indexed(n)?'':`<button class="br-subtle" data-node="${i}" aria-pressed="${n.id===selectedNode}">${icon(n.kind??'map')} ${esc(n.title)}</button>`).join('')}</div></details>`;
   const label=cur?.title??'地點筆記';
   const detail=cur?card({...cur,title:nodeStates[cur.status]??'已知地點'}):current?`<p>隊伍目前在 <strong>${esc(current.title)}</strong>。點選地點，可查閱已知危險、任務及旅行方式。</p>`:empty('從地圖點選已知地點，查看位置、旅程與冒險情報。');
   return `<div class="br-map-layout"><section class="br-map-sheet" aria-label="${esc(g.label??'地圖')}"><div class="br-map-toolbar"><span>${icon('compass')}${esc(g.label??(isMine?'地下城路網':'旅人地圖'))}</span><div><button class="br-map-control" data-zoom="out" aria-label="縮小地圖" ${mapZoom<=1?'disabled':''}>−</button><button class="br-map-control" data-zoom="in" aria-label="放大地圖" ${mapZoom>=2?'disabled':''}>＋</button><button class="br-map-control" data-zoom="home" aria-label="重設地圖比例">重設</button>${current?'<button class="br-map-control" data-zoom="locate">定位隊伍</button>':''}</div></div>
    <div class="br-map-viewport" data-map-viewport tabindex="0" aria-label="可捲動地圖"><div class="br-map ${isMine?'is-dungeon':'is-world'} ${mapZoom>1?'is-zoomed':''}" style="--map-ratio:${w}/${h};--map-scale:${mapZoom};--map-width:${mapZoom*100}%">
    ${localImage(image,'','br-map-image')}<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><g>${lines}</g></svg>${g.nodes.map(marker).join('')}</div></div>
-   <p class="br-map-key"><span>◆ 已知地點</span><span>● 目前位置</span><span>✓ 已完成</span><span>？未知</span><span class="map-route-plan">━ 預定</span><span class="map-route-back">━ 返程</span><span>┄ 捷徑</span></p>${pocketIndex}</section>
+   <p class="br-map-key"><span>◆ 主要地點</span>${isMine?'':'<span>· 途經點</span>'}<span>● 目前位置</span><span>✓ 已完成</span><span>？未知</span><span class="map-route-plan">━ 預定</span><span class="map-route-back">━ 返程</span><span>┄ 捷徑</span></p>${pocketIndex}</section>
    <aside class="br-folio-sheet br-map-details" aria-label="地點情報" tabindex="-1"><p class="br-kicker">旅行指南</p><h2>${esc(label)}</h2>${detail}${cur?'<button class="br-subtle br-mobile-only" data-zoom="map-top">回到地圖</button>':''}</aside></div>`;
  }
  function log(entries:readonly UiLogEntry[],cut=entries.length):string {
@@ -226,9 +241,10 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    (p.uncertainty?`<p class="br-caption">${esc(p.uncertainty)}</p>`:'')+
    (p.blockedReason?`<p class="br-warning" role="status">${esc(p.blockedReason)}</p>`:'');
  }
- function selectorFields(list:readonly UiField[],all:boolean):string {
-  const filtered=all?list:list.filter(f=>['purpose','depth'].includes(f.key));
-  return fields(filtered,true);
+ function depthPicker(field:UiField|undefined):string {
+  if(field?.kind!=='select')return '';
+  const selected=field.options.find(o=>o.value===field.value)?.label??'選擇';
+  return `<details class="br-plan-depth" data-depth-picker><summary data-focus-key="depth:summary"><span>${esc(field.label)}</span><strong>${esc(selected)}</strong></summary><div class="br-depth-choices" role="group" aria-label="${esc(field.label)}">${field.options.map(o=>`<button type="button" data-plan-depth="${esc(o.value)}" aria-pressed="${o.value===field.value}">${esc(o.label)}</button>`).join('')}</div></details>`;
  }
  function setupPage(a:UiAction,bound:ReturnType<typeof bindFields>):string {
   const selected=availableDestinations().find(d=>d.id===destination);
@@ -239,8 +255,8 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const purpose=bound.args.purpose;
   return `<p class="br-plan-location">${icon(selected?.kind??'map')} <b>${esc(selected?.title??'目的地')}</b></p>`+
    `<form class="br-plan-form" data-plan-form novalidate><div class="br-plan-presets" role="group" aria-label="遠征目標">${purposes.map(([id,name,detail])=>`<button type="button" data-plan-preset="${id}" data-focus-key="preset:${id}" aria-pressed="${purpose===id}"><strong>${name}</strong><small>${detail}</small></button>`).join('')}</div>`+
-   `<p class="br-caption">隊員會用身上裝備自動作戰；有人倒下就撤回。</p><div class="br-plan-fields br-plan-depth">${selectorFields(bound.data.filter(f=>f.key==='depth'),true)}</div>`+
-   `<details class="br-plan-advanced" ${planAdvanced?'open':''}><summary>路線、補給與撤退設定</summary><div class="br-plan-fields">${selectorFields(bound.data.filter(f=>!['depth'].includes(f.key)),true)}</div></details></form>`+
+   `<p class="br-caption">隊員會用身上裝備自動作戰；有人倒下就撤回。</p>${depthPicker(bound.data.find(f=>f.key==='depth'))}`+
+   `<details class="br-plan-advanced" ${planAdvanced?'open':''}><summary>路線、補給與撤退設定</summary><div class="br-plan-fields">${fields(bound.data.filter(f=>f.key!=='depth'),true)}</div></details></form>`+
    `<details class="br-plan-roster br-plan-formation" ${planFormation?'open':''}><summary>隨行 ${members.length} 人 · 查看隊伍與裝備</summary><div class="br-plan-member-list">${featured||empty('尚未選定可出征的隊員。')}</div>${equipment.length?`<p class="br-caption">已裝備：${esc(equipment.join('、'))}</p>`:''}${model.formation?formation(model.formation):''}<div class="br-plan-links">${nav('party','編輯隊伍','party')}${model.services?.bag?nav('bag','查看裝備','shop'):''}${model.services?.tactics?nav('tactics','查看戰術','trip'):''}</div></details>`+
    (a.disabledReason?`<p class="br-warning">${esc(a.disabledReason)}。</p>`:'')+
    `<div class="br-plan-footer"><button class="br-subtle" data-plan-step="1">選其他目的地</button><button class="br-button" data-plan-step="3" ${a.disabledReason?'disabled':''}>檢視行程與返城</button></div>`;
@@ -265,7 +281,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(planStep===1||!a||!bound)main= `<h2>要去哪裡？</h2><p class="br-caption">第一次出征可選外圍區域，先熟悉隊伍與返程。</p><div class="br-destination-grid">${list.map(d=>`<article class="br-destination">${localImage(d.image,'','br-destination-art')}<div><span class="br-kicker">${esc(d.badge??d.subtitle??'可探索地點')}</span><h3>${esc(d.title)}</h3><p>${esc(d.description)}</p>${facts(d.facts)}${d.blockedReason?`<p class="br-caption">${esc(d.blockedReason)}</p>`:planButton('整備這趟遠征',d.id)}</div></article>`).join('')||empty('沒有可規劃的目的地。請先回城或取得通行條件。')}</div>${all.length>list.length?'<p class="br-caption br-discovery-hint">'+icon('map')+' 有些路仍藏在手札外。完成鄰近地區的勘查後，再翻閱地圖。</p>':''}`;
   else if(planStep===2)main=`<h2>準備怎麼走？</h2>${setupPage(a,bound)}`;
   else main=`<h2>確認出發計畫</h2>${finishPage(a,bound)}`;
-  return heading('規劃遠征','在出發前知道要走多久、預計何時回來。')+steps+`<div class="br-plan-layout ${planStep===3?'is-review':''}"><section class="br-folio-sheet br-plan-main">${main}</section><aside class="br-folio-sheet br-plan-estimate" aria-label="行程估算"><p class="br-kicker">回程札記</p><h2>行程與返城</h2><div data-plan-estimate>${planEstimate()}</div>${planStep>1&&port.preview?'<button class="br-subtle br-refresh-plan" data-ui="refresh-plan">重新估算</button>':''}</aside></div>`;
+  return heading('規劃遠征','在出發前知道要走多久、預計何時回來。')+steps+`<div class="br-plan-layout ${planStep===3?'is-review':''}"><section class="br-folio-sheet br-plan-main">${main}</section><aside class="br-folio-sheet br-plan-estimate" aria-label="行程估算"><p class="br-kicker">回程札記</p><h2>行程與返城</h2><div data-plan-estimate></div>${planStep>1&&port.preview?'<button class="br-subtle br-refresh-plan" data-ui="refresh-plan">重新估算</button>':''}</aside></div>`;
  }
  function renderEstimate():void {
   if(route!=='plan')return;
@@ -302,12 +318,13 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  }
  function town():string {
   const t=model.town;
+  const identity=t?.identity;
   const next=model.trip?'遠征正在進行':model.settlement?'歸來後再出發':'下一趟，從這裡開始';
   const serviceTiles=(Object.entries(serviceNames) as [Service,[string,string,string]][]).filter(([k])=>model.services?.[k]).map(([k,[label,desc,glyph]])=>{
-   const s=model.services?.[k];return `<button class="br-town-tile" data-route="${k}" data-focus-key="tile:${k}">${localImage(s?.image,'','br-town-tile-image')}<div>${icon(glyph)}<strong>${esc(label)}</strong><small>${esc(desc)}</small></div></button>`;
+   const s=model.services?.[k];return `<button class="br-town-tile" data-route="${k}" data-focus-key="tile:${k}">${localImage(s?.image,'','br-town-tile-image')}<div>${icon(glyph)}<strong>${esc((k==='recruit'||k==='shop'||k==='heal'||k==='learn'||k==='quests')?k==='quests'?label:s?.title??label:label)}</strong><small class="br-town-role">${esc(k==='quests'?'接取與交付委託':label)}<span> · ${esc(desc)}</span></small></div></button>`;
   }).join('');
-  return `<section class="br-town-cover">${localImage(t?.art,'城鎮水彩全景','br-town-art')}<div class="br-town-intro"><p class="br-kicker">旅程的起點 · 城鎮</p><h1 id="br-page-title" tabindex="-1">${esc(t?.name??'城鎮')}</h1><p>${esc(t?.lead??'先選目的地，隊伍會自行探索並返城。')}</p><div class="br-town-cta">${model.trip?nav('expedition','打開遠征手札','trip'):model.prep?planButton():''}${nav('map','攤開地圖','map')}</div></div></section>
-   <div class="br-town-content"><section class="br-town-services"><p class="br-kicker">鎮上的熟面孔</p><h2>城鎮服務</h2><div class="br-town-tiles">${serviceTiles||empty('目前沒有可用的城鎮服務。')}</div></section>
+  return `<section class="br-town-cover town-${cls(identity?.id??'')}">${localImage(t?.art,'城鎮水彩全景','br-town-art')}<div class="br-town-intro"><p class="br-kicker">${esc(identity?.tag??'旅程的起點 · 城鎮')}</p><h1 id="br-page-title" tabindex="-1">${esc(t?.name??'城鎮')}</h1><p>${esc(t?.lead??'先選目的地，隊伍會自行探索並返城。')}</p><div class="br-town-cta">${model.trip?nav('expedition','打開遠征手札','trip'):model.prep?planButton():''}${nav('map','攤開地圖','map')}</div></div></section>
+   <div class="br-town-content"><section class="br-town-services"><p class="br-kicker">鎮上的熟面孔</p><h2>城鎮服務</h2>${identity?.specialties.length?`<div class="br-local-goods"><strong>本地特色商品</strong><ul>${identity.specialties.map(item=>`<li>${itemImage(item.image)} ${esc(item.name)}</li>`).join('')}</ul></div>`:''}<div class="br-town-tiles">${serviceTiles||empty('目前沒有可用的城鎮服務。')}</div></section>
    <aside class="br-folio-sheet br-town-note"><p class="br-kicker">給旅人的便箋</p><h2>${next}</h2>${facts(t?.summary)}
    ${!model.trip&&!model.archive?.length?`<ol class="br-first-steps"><li>到招募處找個夥伴，或獨自探索。</li><li>準備乾糧與繃帶，查看隊形。</li><li>規劃遠征，確認預計返城時間後出發。</li></ol>`:''}
    ${t?.jobs?.length?cards(t.jobs,''):empty('目前沒有進行中的療程或學習。')}</aside></div>`;
@@ -316,12 +333,12 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(!p.equipmentSlots?.length)return (p.equipment?.length?cards(p.equipment,''):empty('目前沒有已裝備的物品。'))+nav('bag','打開城庫','shop');
   const current=p.equipmentSlots.find(v=>v.id===selectedGear)??p.equipmentSlots[0]!;
   const showItem=(c:UiCard)=>card({...c,actions:undefined});
-  return `<div class="br-gear-layout"><section><h3>裝備欄</h3><p class="br-caption">選一個部位，就能查看已穿戴與可替換的裝備。</p><div class="br-gear-slots">${p.equipmentSlots.map(v=>`<button type="button" data-gear-slot="${esc(v.id)}" data-focus-key="gear:${esc(v.id)}" aria-pressed="${current.id===v.id}">${v.item?itemImage(v.item.image):`<span class="br-empty-gear-icon">${icon('compass')}</span>`}<span><strong>${esc(v.title)}</strong><small>${esc(v.item?.title??'未裝備')}</small></span></button>`).join('')}</div></section><section class="br-gear-detail"><h3>${esc(current.title)} · 已穿戴</h3>${current.item?card(current.item):empty('此部位尚未裝備。')}<h3>從本鎮城庫替換</h3>${current.choices?.length?current.choices.map(c=>`<article class="br-gear-option">${showItem(c)}${c.comparison?.length?`<div class="br-comparison"><strong>換裝差異</strong>${facts(c.comparison)}</div>`:''}${actions(c.actions)}</article>`).join(''):empty('本鎮城庫目前沒有此部位的替換裝備。')}${nav('bag','打開城庫','shop')}</section></div>`;
+  return `<div class="br-gear-layout"><section><h3>裝備欄</h3><p class="br-caption">選一個部位，就能查看已穿戴與可替換的裝備。</p><div class="br-gear-slots">${p.equipmentSlots.map(v=>`<button type="button" data-gear-slot="${esc(v.id)}" data-focus-key="gear:${esc(v.id)}" aria-pressed="${current.id===v.id}">${v.item?itemImage(v.item.image):`<span class="br-empty-gear-icon">${icon('compass')}</span>`}<span><strong>${esc(v.title)}</strong><small>${esc(v.item?.title??'未裝備')}</small>${quality(v.item)}</span></button>`).join('')}</div></section><section class="br-gear-detail"><h3>${esc(current.title)} · 已穿戴</h3>${current.item?card(current.item):empty('此部位尚未裝備。')}<h3>從本鎮城庫替換</h3>${current.choices?.length?current.choices.map(c=>`<article class="br-gear-option">${showItem(c)}${c.comparison?.length?`<details class="br-comparison" data-log-id="gear-compare:${esc(current.id+':'+c.id)}"><summary>換裝後的差異</summary>${facts(c.comparison)}</details>`:''}${actions(c.actions)}</article>`).join(''):empty('本鎮城庫目前沒有此部位的替換裝備。')}${nav('bag','打開城庫','shop')}</section></div>`;
  }
  function proficiencies(p:UiPerson):string {
   const rows=p.proficiencies??[];
   const by=[...new Set(rows.map(c=>c.section??'其他'))];
-  return `<section><h3>技能與武器熟練度</h3><p class="br-caption">所有項目皆列出；還沒練過的項目顯示 Lv.0。熟練度與是否已習得是兩回事。</p>${by.map(key=>`<section class="br-proficiency"><h4>${esc(key)}</h4><ul>${rows.filter(c=>(c.section??'其他')===key).map(c=>`<li>${localImage(c.image,'','br-object-icon')}<div><strong>${esc(c.title)}</strong>${c.description?`<small>${esc(c.description)}</small>`:''}</div><div>${c.subtitle?`<b>${esc(c.subtitle)}</b>`:''}${facts(c.facts)}</div></li>`).join('')}</ul></section>`).join('')||empty('尚無可顯示的熟練度。')}${nav('learn','查閱可學技藝','learn')}</section>`;
+  return `<section><h3>技能與武器熟練度</h3><p class="br-caption">所有項目皆列出；還沒練過的項目顯示 Lv.0。熟練度與是否已習得是兩回事。</p>${p.learnedSkills?`<details class="br-known-skills" data-log-id="person:skills:${esc(p.id)}"><summary>已習得的技能（${p.learnedSkills.length}）</summary>${cards(p.learnedSkills,'目前尚未習得技能。')}${nav('learn','前往導師','learn')}</details>`:''}${by.map(key=>`<section class="br-proficiency"><h4>${esc(key)}</h4><ul>${rows.filter(c=>(c.section??'其他')===key).map(c=>`<li>${localImage(c.image,'','br-object-icon')}<div><strong>${esc(c.title)}</strong>${c.description?`<small>${esc(c.description)}</small>`:''}</div><div>${c.subtitle?`<b>${esc(c.subtitle)}</b>`:''}${facts(c.facts)}</div></li>`).join('')}</ul></section>`).join('')||empty('尚無可顯示的熟練度。')}${nav('learn','查閱可學技藝','learn')}</section>`;
  }
  function shopPage(shop:UiShop):string {
   const buying=shopMode==='buy', stock=buying?shop.buy:shop.sell;
@@ -334,7 +351,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
     disabledReason:o.action.disabledReason??(o.maxQuantity<1?'目前無法交易':undefined),
     fields:[...(o.action.fields??[]).filter(f=>f.key!=='quantity'),{...quantityField,key:'quantity',label:'件數',kind:'number' as const,min:1,max:o.maxQuantity,value:1}]};
    const key=String(actionSequence++);actionMap.set(key,ticket);
-   return `<article class="br-market-item">${itemImage(o.image)}<div><h3>${esc(o.title)}</h3><p class="br-caption">${esc(o.subtitle??'')}${o.owned!==undefined?` · 本鎮持有 ${esc(o.owned)} 件`:''}</p>${o.facts?.some(f=>f.label==='庫存')?`<p class="br-caption">庫存：${esc(o.facts.find(f=>f.label==='庫存')?.value)}</p>`:''}${itemFacts?.length?`<details class="br-market-specs" data-log-id="market:${esc(o.id)}"><summary>裝備數值</summary>${facts(itemFacts)}</details>`:''}</div><div class="br-market-price"><strong>${esc(o.unitPrice)} 銀幣<small>／件</small></strong><button type="button" class="br-button" data-action="${key}" data-focus-key="trade:${esc(shopMode+':'+o.id)}" aria-label="${esc(ticket.label)}" ${ticket.disabledReason||pending?'disabled':''}>${buying?'購買':'出售'}</button>${ticket.disabledReason?`<small>${esc(ticket.disabledReason)}</small>`:''}</div></article>`;
+   return `<article class="br-market-item">${itemImage(o.image)}<div><h3>${esc(o.title)}</h3>${quality(o)}<p class="br-caption">${esc(o.subtitle??'')}${o.owned!==undefined?` · 本鎮持有 ${esc(o.owned)} 件`:''}</p>${o.facts?.some(f=>f.label==='庫存')?`<p class="br-caption">庫存：${esc(o.facts.find(f=>f.label==='庫存')?.value)}</p>`:''}${itemFacts?.length?`<details class="br-market-specs" data-log-id="market:${esc(o.id)}"><summary>裝備數值</summary>${facts(itemFacts)}</details>`:''}</div><div class="br-market-price"><strong>${esc(o.unitPrice)} 銀幣<small>／件</small></strong><button type="button" class="br-button" data-action="${key}" data-focus-key="trade:${esc(shopMode+':'+o.id)}" aria-label="${esc(ticket.label)}" ${ticket.disabledReason||pending?'disabled':''}>${buying?'購買':'出售'}</button>${ticket.disabledReason?`<small>${esc(ticket.disabledReason)}</small>`:''}</div></article>`;
   }).join('')||empty(stock.length?'沒有符合搜尋的商品。':buying?'商人暫時沒有出售商品。':'目前沒有可出售的本鎮城庫物品。')}</div></section>`;
  }
  function party():string {
@@ -397,9 +414,35 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const archiveButton=(x:UiArchive)=>`<button data-archive="${esc(x.id)}" data-focus-key="archive:${esc(x.id)}" aria-pressed="${selected?.id===x.id}">${esc(x.title)}${x.subtitle?`<small>${esc(x.subtitle)}</small>`:''}</button>`;
   return heading('遠征日誌','先讀冒險經過與戰局的轉折；想知道每一招怎麼打，再展開逐步戰報。')+`<div class="br-columns"><section class="br-panel br-journal-archive"><details data-log-id="journal:archive"><summary>切換遠征紀錄${archives.length?`（${archives.length} 趟已完成）`:''}</summary><div class="br-archive">${active?`<button data-archive="" aria-pressed="${!selected}">進行中的遠征</button>`:''}${archives.map(archiveButton).join('')}${!active&&!archives.length?empty('完成第一趟遠征後，紀錄就會出現在這裡。'):''}</div></details></section>${panel(selected?.title??'目前遠征',`<label class="br-filter">篩選 <select aria-label="篩選日誌" data-filter data-focus-key="journal:filter"><option value="all">所有紀錄</option>${Object.entries(kinds).map(([id,label])=>`<option value="${id}" ${logFilter===id?'selected':''}>${label}</option>`).join('')}</select></label>${log(entries,logLimit)}${entries.length>logLimit?'<button class="br-subtle" data-ui="more-log">載入更多紀錄</button>':''}`)}`+(model.chronicle?.length?panel('永久紀事',cards(model.chronicle,'')):'')+'</div>';
  }
+ let skillMode:'local'|'catalog'='local',skillPage=0,skillQuery='',skillFamily='',skillSource='';
+ function skillLibrary(s:NonNullable<GameView['services']>['learn']):string {
+  if(!s?.learn)return '';
+  const all=skillMode==='local'?s.learn.local:s.learn.catalog;
+  const family=(c:UiCard)=>c.section??'其他';
+  const source=(c:UiCard)=>c.sourceKind==='book'?'魔物掉落技能書':c.sourceKind==='mentor'?'導師傳授':c.sourceLabel??'';
+  const families=[...new Set(all.map(family))];
+  const sources=[...new Set(all.map(source).filter(Boolean))];
+  const q=skillQuery.trim().toLocaleLowerCase();
+  const matches=all.filter(c=>(!skillFamily||family(c)===skillFamily)&&(!skillSource||source(c)===skillSource)&&(!q||[c.title,c.subtitle,c.description,c.sourceLabel,family(c),source(c),...(c.facts??[]).map(f=>f.value)].some(v=>String(v??'').toLocaleLowerCase().includes(q))));
+  const size=12, pages=Math.max(1,Math.ceil(matches.length/size)), page=Math.min(skillPage,pages-1);
+  const options=(keys:string[],current:string)=>'<option value="">全部</option>'+keys.map(key=>`<option value="${esc(key)}" ${current===key?'selected':''}>${esc(key)}</option>`).join('');
+  return `<section class="br-service-cover">${localImage(s.image,'','br-service-art')}${heading(s.title,s.lead)}</section>${nav('town','回到城鎮','town')}<section class="br-skill-library">
+   <nav class="br-tabs" aria-label="技能來源範圍"><button data-skill-mode="local" data-focus-key="skill-mode:local" aria-pressed="${skillMode==='local'}">本鎮可學</button><button data-skill-mode="catalog" data-focus-key="skill-mode:catalog" aria-pressed="${skillMode==='catalog'}">技能圖鑑</button></nav>
+   <p class="br-caption">${skillMode==='local'?'本鎮導師能教的技能，以及城庫有書可學的技能。':'查看導師與技能書來源。找到技能書後，到城庫選擇角色研習。'}</p>
+   <div class="br-skill-filters">
+    <label>搜尋技能<input data-skill-query data-focus-key="skill-query" type="search" value="${esc(skillQuery)}" placeholder="名稱、效果或已知來源"></label>
+    <label>類別<select data-skill-filter="family" data-focus-key="skill-family">${options(families,skillFamily)}</select></label>
+    ${sources.length>1?`<label>來源<select data-skill-filter="source" data-focus-key="skill-source">${options(sources,skillSource)}</select></label>`:''}
+   </div>
+   <p class="br-skill-count" tabindex="-1" role="status">${matches.length} 項${pages>1?` · 第 ${page+1}／${pages} 頁`:''}</p>
+   <div class="br-skill-results">${matches.slice(page*size,(page+1)*size).map(c=>`<details class="br-skill-entry" data-log-id="skill:${esc(c.id)}"><summary>${localImage(c.image,'','br-object-icon')}<span><strong>${esc(c.title)}</strong><small>${esc(family(c))}${source(c)?' · '+esc(source(c)):''}</small></span></summary><div>${c.subtitle?`<p class="br-caption">${esc(c.subtitle)}</p>`:''}${c.sourceLabel&&!c.facts?.some(f=>f.label==='取得途徑')?`<p class="br-caption">${esc(c.sourceLabel)}</p>`:''}${c.description?`<p>${esc(c.description)}</p>`:''}${facts(c.facts)}${actions(c.actions)}</div></details>`).join('')||empty('找不到符合條件的技能。請試著清除搜尋或篩選。')}</div>
+   ${pages>1?`<div class="br-skill-pages"><button class="br-subtle" data-skill-page="${page-1}" data-focus-key="skill-prev" ${page===0?'disabled':''}>上一頁</button><button class="br-button" data-skill-page="${page+1}" data-focus-key="skill-next" ${page===pages-1?'disabled':''}>下一頁</button></div>`:''}
+  </section>`;
+ }
  function page():string {
   if(route==='town')return town();
   if(route==='party')return party();
+  if(route==='learn'&&model.services?.learn?.learn)return skillLibrary(model.services.learn);
   if(route==='shop'&&model.services?.shop?.shop){const shop=model.services.shop;return `<section class="br-service-cover br-market-cover">${localImage(shop.image,'','br-service-art')}${heading(shop.title,shop.lead)}</section>`+nav('town','回到城鎮','town')+shopPage(shop.shop!);}
   if(route==='map')return mapPage();
   if(route==='plan')return planPage();
@@ -410,7 +453,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   if(route==='more')return heading('手札索引')+`<div class="br-actions">${nav('settings','設定與存檔','more')}${nav('chronicle','圖鑑與紀事','journal')}${(Object.entries(serviceNames) as [Service,[string,string,string]][]).filter(([key])=>model.services?.[key]).map(([k,[label,,glyph]])=>nav(k,label,glyph)).join('')}</div>`;
   const s=model.services?.[route];
   if(!s)return heading('城鎮服務')+empty('此頁目前無法使用。');
-  const worn=route==='bag'?(model.people??[]).filter(p=>p.equipment?.length).map(p=>`<li><strong>${esc(p.title)}</strong><div>${p.equipment!.map(i=>`<span>${itemImage(i.image)}${esc(i.title)}</span>`).join('')}</div></li>`).join(''):'';
+  const worn=route==='bag'?(model.people??[]).filter(p=>p.equipment?.length).map(p=>`<li><strong>${esc(p.title)}</strong><div>${p.equipment!.map(i=>`<span>${itemImage(i.image)}${esc(i.title)}${quality(i)}</span>`).join('')}</div></li>`).join(''):'';
   const groups=[...new Set(s.cards.flatMap(c=>c.section?[c.section]:[]))];
   return `<section class="br-service-cover">${localImage(s.image,'','br-service-art')}${heading(s.title,s.lead)}</section>`+
    `<div class="br-service-tools">${nav('town','回到城鎮','town')}${route==='bag'?'<button class="br-nav" data-ui="open-gear">角色裝備欄</button>':''}${s.cards.length>5?`<label>搜尋本頁<input type="search" data-service-search data-focus-key="service-search" placeholder="輸入名稱或說明" value="${esc(searchText)}"></label>`:''}
@@ -421,8 +464,11 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   return (notice?`<aside class="br-status is-${cls(noticeState)}" role="status">${esc(notice)}<button data-ui="dismiss" aria-label="關閉通知">×</button></aside>`:'')+
    (recovery?`<section class="br-recovery" aria-label="恢復狀況" ${recovery.busy?'aria-busy="true"':''}><h2>${esc(recovery.title)}</h2><p>${esc(recovery.description)}</p>${facts(recovery.facts)}${actions(recovery.actions)}</section>`:'');
  }
- function render(moveFocus=false):void {
+ function render(moveFocus=false,background=false):void {
   if(!alive)return;
+  // Do not detach the popover or its touch target while a background tick arrives.
+  // Explicit navigation and phase transitions still render immediately.
+  if(background&&route==='plan'&&planStep===2&&stage.querySelector('[data-depth-picker][open]'))return;
   const a=document.activeElement;
   const key=a instanceof HTMLElement&&root.contains(a)?a.dataset.focusKey:undefined;
   const fieldValue=a instanceof HTMLInputElement&&root.contains(a)?{value:a.value,invalid:!a.validity.valid,start:a.type==='search'?a.selectionStart:null,end:a.type==='search'?a.selectionEnd:null}:undefined;
@@ -432,10 +478,17 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const activeDialog=draft?.form;
   actionMap=new Map();actionSequence=0;
   root.classList.toggle('br-large',enlarged);root.classList.toggle('br-reduced',reduced);
+  let markup:string;
   if(model.phase==='play'){
-   stage.innerHTML=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests','委託','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
-  } else if(model.phase==='title')stage.innerHTML=`<div class="br-shell">${status()}${title()}</div>`;
-  else stage.innerHTML=`<main id="br-content" class="br-title"><div class="br-title-sheet">${icon('compass')}${heading(model.phase==='loading'?'正在開啟遠征手札':'無法開啟遊戲',model.phaseMessage??(model.phase==='loading'?'正在讀取本機存檔。':'請重新開啟遊戲或檢查瀏覽器儲存設定。'))}${status()}${actions(model.titleActions)}</div></main>`;
+   markup=`<a class="br-skip" href="#br-content">跳至主要內容</a><div class="br-shell is-game"><header class="br-header"><div class="br-brand">${icon('compass')}<div><strong>異界遠征錄</strong><small>Beyondrealm Chronicles</small></div></div><div class="br-world">${model.worldDay?`<span>${esc(model.worldDay)}</span>`:''}${model.currency?`<span>${esc(model.currency)}</span>`:''}</div>${nav('more','更多','more','is-more',route==='more'||route==='settings')}</header><nav class="br-main-nav" aria-label="主要頁面"><p class="br-nav-label">遠征手札</p>${major.map(([k,label,glyph])=>nav(k,label,glyph,'',k===route||k==='expedition'&&route==='plan')).join('')}<div class="br-nav-extra">${nav('quests',model.trip?'任務進度':'冒險者工會','journal','',route==='quests')}${nav('bag','裝備物資','shop','',route==='bag')}${nav('chronicle','紀事','journal','',route==='chronicle')}</div></nav><div class="br-live">${model.trip?nav('expedition',model.trip.status+' · '+model.trip.location,'trip','is-resume'):`<span>${icon('compass')} 隊伍待命</span>`}<span class="br-save">${esc(model.saveStatus??'')}</span></div><div class="br-notices">${status()}</div><main class="br-content view-${route}" id="br-content" aria-labelledby="br-page-title">${page()}</main><footer>Beyondrealm Chronicles · ${esc(model.version)} · 原型存檔</footer></div>`;
+  } else if(model.phase==='title')markup=`<div class="br-shell">${status()}${title()}</div>`;
+  else markup=`<main id="br-content" class="br-title"><div class="br-title-sheet">${icon('compass')}${heading(model.phase==='loading'?'正在開啟遠征手札':'無法開啟遊戲',model.phaseMessage??(model.phase==='loading'?'正在讀取本機存檔。':'請重新開啟遊戲或檢查瀏覽器儲存設定。'))}${status()}${actions(model.titleActions)}</div></main>`;
+  // Leave the native advanced controls mounted on clock ticks that don't change the setup.
+  if(background&&route==='plan'&&planStep===2&&markup===shownMarkup)return;
+  stage.innerHTML=shownMarkup=markup;
+  if(route==='plan')renderEstimate();
+  mobileMeasure.disconnect();
+  for (const bar of stage.querySelectorAll('.br-main-nav,.br-plan-footer.is-final'))mobileMeasure.observe(bar);
   for(const d of root.querySelectorAll<HTMLDetailsElement>('details[data-log-id]')) if(open.includes(d.dataset.logId))d.open=true;
   const newScroll=root.querySelector<HTMLElement>('[data-map-viewport]');
   if(scroll&&newScroll){newScroll.scrollLeft=scroll.left;newScroll.scrollTop=scroll.top;}
@@ -547,7 +600,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  function dragEnd():void {draggingSlot=undefined;}
  function updateViewport():void {if(teamExpanded===undefined&&route==='expedition'&&model.trip)render();}
  function currentGraph():UiGraph|undefined {return mapMode==='dungeon'?(regionMapId?model.regionMaps?.[regionMapId]:undefined)??model.dungeonMap:model.worldMap;}
- function move(next:UiRoute):void {if(route!==next){if(next==='shop')shopMode='buy';searchText='';groupFilter='';if(!pending&&noticeState==='good')notice='';}route=next;selectedSlot=undefined;render(true);window.scrollTo(0,0);}
+ function move(next:UiRoute):void {if(route!==next){if(next==='shop')shopMode='buy';if(next==='learn'){skillMode='local';skillPage=0;skillQuery='';skillFamily='';skillSource='';}searchText='';groupFilter='';if(!pending&&noticeState==='good')notice='';}route=next;selectedSlot=undefined;render(true);window.scrollTo(0,0);}
  async function download():Promise<void>{
   if(!port.exportSave||pending)return;
   pending=true;
@@ -557,6 +610,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  }
  function plannerInput(e:Event):void {
   if(!(e.target instanceof HTMLInputElement))return;
+  if(e.target.hasAttribute('data-skill-query')){if(e instanceof InputEvent&&e.isComposing)return;skillQuery=e.target.value;skillPage=0;render();return;}
   if(e.target.hasAttribute('data-service-search')){searchText=e.target.value;render();return;}
   if(e.target.type==='number')changePlannerField(e.target);
  }
@@ -575,6 +629,15 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   const b=e.target.closest<HTMLElement>('button');if(!b||!root.contains(b))return;
   const d=b.dataset;
   if(d.planOpen!==undefined){openPlan(d.planOpen||undefined);return;}
+  if(d.planDepth!==undefined){
+   const field=plannerConfig()?.data.find(f=>f.key==='depth');
+   if(field?.kind==='select'&&field.options.some(o=>o.value===d.planDepth)){
+    if(field.value!==d.planDepth){planDraft={...planDraft,depth:d.planDepth};render();schedulePlanPreview();}
+    else b.closest<HTMLDetailsElement>('[data-depth-picker]')!.open=false;
+    root.querySelector<HTMLElement>('[data-depth-picker] > summary')?.focus({preventScroll:true});
+   }
+   return;
+  }
   if(d.planPreset){
    const depth=plannerConfig()?.data.find(f=>f.key==='depth'&&f.kind==='select');
    planDraft={...planDraft,purpose:d.planPreset,...(depth?.kind==='select'&&d.planPreset==='CHALLENGE'?{depth:depth.options.at(-1)?.value??'1'}:{})};
@@ -599,6 +662,8 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
     openAction({...act,label:'正式出征',args:values.args,fields:undefined,confirm:`預估返城：${range(preview.eta,true)}。一旦出發，將依這份計畫鎖定隊伍與補給。`},b);
    return;
   }
+  if(d.skillMode==='local'||d.skillMode==='catalog'){skillMode=d.skillMode;skillPage=0;skillFamily='';skillSource='';render();return;}
+  if(d.skillPage!==undefined){skillPage=Math.max(0,Number(d.skillPage)||0);render();const count=root.querySelector<HTMLElement>('.br-skill-count');count?.focus({preventScroll:true});count?.scrollIntoView({block:'center'});return;}
   if(d.route){move(d.route as UiRoute);return;}
   if(d.action!==undefined){const a=actionMap.get(d.action);if(a)openAction(a,b);return;}
   if(d.gearSlot!==undefined){selectedGear=d.gearSlot;render();return;}
@@ -640,6 +705,7 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
  async function change(e:Event):Promise<void> {
   const el=e.target;
   if((el instanceof HTMLSelectElement||el instanceof HTMLInputElement)&&changePlannerField(el))return;
+  if(el instanceof HTMLSelectElement&&el.dataset.skillFilter){if(el.dataset.skillFilter==='family')skillFamily=el.value;else skillSource=el.value;skillPage=0;render();return;}
   if(el instanceof HTMLSelectElement&&el.hasAttribute('data-service-filter')){groupFilter=el.value;render();return;}
   if(el instanceof HTMLSelectElement&&el.hasAttribute('data-filter')){logFilter=el.value as typeof logFilter;logLimit=30;render();return;}
   if(!(el instanceof HTMLInputElement))return;
@@ -653,8 +719,15 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
   }
  }
  desktopMedia.addEventListener('change',updateViewport);
+ const closeDepthOnEscape=(event:KeyboardEvent)=>{
+  if(event.key!=='Escape'||!(event.target instanceof Element))return;
+  const picker=event.target.closest<HTMLDetailsElement>('[data-depth-picker][open]');
+  if(!picker)return;
+  event.preventDefault();picker.open=false;picker.querySelector('summary')?.focus({preventScroll:true});
+ };
+ root.addEventListener('keydown',closeDepthOnEscape);
  root.addEventListener('click',click);
- root.addEventListener('change',change);root.addEventListener('input',plannerInput);
+ root.addEventListener('change',change);root.addEventListener('input',plannerInput);root.addEventListener('compositionend',plannerInput);
  root.addEventListener('dragstart',dragStart);root.addEventListener('dragover',dragOver);root.addEventListener('drop',dragDrop);root.addEventListener('dragend',dragEnd);
  const unsub=port.subscribe(next=>{
   if(!alive)return;
@@ -674,9 +747,9 @@ export function mountGameUI(root:HTMLElement, port:UiPort):()=>void {
    route=next.trip||newlySettled?'expedition':'town';transition=true;
   }
   previousPhase=next.phase;
-  render(transition&&!draft?.form);
+  render(transition&&!draft?.form,!transition);
   if(transition)window.scrollTo(0,0);
  });
  render();
- return ()=>{alive=false;unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
+ return ()=>{alive=false;mobileMeasure.disconnect();unsub();desktopMedia.removeEventListener('change',updateViewport);root.removeEventListener('keydown',closeDepthOnEscape);root.removeEventListener('click',click);root.removeEventListener('change',change);root.removeEventListener('input',plannerInput);root.removeEventListener('compositionend',plannerInput);window.clearTimeout(previewTimer);root.removeEventListener('dragstart',dragStart);root.removeEventListener('dragover',dragOver);root.removeEventListener('drop',dragDrop);root.removeEventListener('dragend',dragEnd);closeDialog();root.replaceChildren();};
 }

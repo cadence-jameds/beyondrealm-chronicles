@@ -8,13 +8,13 @@ const make=()=>createTimeline('ui-v03-fixture',1234,initialGame('ui-v03-fixture'
 const order=(commandSequence:number)=>({simMs:0,lane:1,commandSequence,effectOrdinal:0} as const);
 
 describe('v0.3 player-facing authority',()=>{
- it('projects all 22 novice proficiency domains including unimplemented training, with no phantom progress',()=>{
+ it('projects all 22 novice proficiency domains including exploration training, with no phantom progress',()=>{
   const t=make();const p=project(t).people![0]!;
   expect(p.proficiencies?.map(s=>s.id)).toEqual([...domains]);
   expect(p.proficiencies?.every(d=>d.subtitle==='Lv.0'&&d.facts?.[0]?.value==='0%')).toBe(true);
-  expect(p.proficiencies?.find(d=>d.id==='magic:alchemy')?.description).toContain('暫無可練習');
+  expect(p.proficiencies?.find(d=>d.id==='magic:explore')?.description).toContain('勘查或機關');
   expect(t.domain.characters.hero!.proficiency).toEqual({});
-  expect(p.equipmentSlots?.map(s=>s.title)).toEqual(['主手','副手','身體','飾品']);
+  expect(p.equipmentSlots?.map(s=>s.title)).toEqual(['主手','副手','身體','飾品','頭部','手部','足部']);
   expect(p.equipmentSlots?.[0]?.item?.title).toBe('單手劍');
   expect(p.equipmentSlots?.[1]?.item).toBeUndefined();
  });

@@ -19,6 +19,7 @@ export interface UiCard {
  readonly id: string; readonly title: string; readonly subtitle?: string; readonly description?: string; readonly image?: string;
  readonly facts?: readonly UiFact[]; readonly actions?: readonly UiAction[]; readonly tone?: 'safe' | 'warn' | 'danger' | 'neutral';
  readonly section?: string; readonly icon?: string;
+ readonly quality?:string; readonly identified?:boolean; readonly sourceLabel?:string; readonly sourceKind?:'mentor'|'book';
 }
 export interface UiEquipmentSlot {
  readonly id: string; readonly title: string; readonly item?: UiCard;
@@ -28,7 +29,7 @@ export interface UiPerson extends UiCard {
  readonly hp: number; readonly maxHp: number; readonly mp: number; readonly maxMp: number;
  readonly level: number; readonly exp?: number; readonly nextExp?: number; readonly condition: string; readonly principal?: boolean;
  readonly stats?: readonly UiFact[]; readonly talents?: readonly UiCard[]; readonly equipment?: readonly UiCard[];
- readonly equipmentSlots?: readonly UiEquipmentSlot[]; readonly proficiencies?: readonly UiCard[]; readonly memories?: readonly string[];
+ readonly equipmentSlots?: readonly UiEquipmentSlot[]; readonly proficiencies?: readonly UiCard[]; readonly learnedSkills?:readonly UiCard[]; readonly memories?: readonly string[];
 }
 export interface UiFormation {
  /** Left to right, front to rear. Exactly nine slots. Empty slots are null. */
@@ -107,14 +108,14 @@ export interface UiShopOffer extends UiCard {
  readonly unitPrice: number; readonly maxQuantity: number; readonly owned?: number; readonly action: UiAction;
 }
 export interface UiShop {readonly silver: number; readonly buy: readonly UiShopOffer[]; readonly sell: readonly UiShopOffer[]}
-export interface UiService {readonly shop?: UiShop; readonly title: string; readonly lead?: string; readonly cards: readonly UiCard[]; readonly image?: string }
+export interface UiService {readonly shop?: UiShop; readonly learn?:{readonly local:readonly UiCard[];readonly catalog:readonly UiCard[]}; readonly title: string; readonly lead?: string; readonly cards: readonly UiCard[]; readonly image?: string }
 export interface GameView {
  readonly version: string; readonly phase: 'loading' | 'title' | 'play' | 'error';
  readonly phaseMessage?: string; readonly titleArt?: string; readonly titleActions?: readonly UiAction[];
  readonly heroPreview?: UiPerson | UiCard;
  readonly worldDay?: string; readonly currency?: string; readonly saveStatus?: string; readonly offlineStatus?: string;
  readonly commandResults?: readonly (UiReply & { readonly intentId: string })[];
- readonly town?: { readonly name: string; readonly lead?: string; readonly art?: string; readonly summary?: readonly UiFact[]; readonly jobs?: readonly UiCard[] };
+ readonly town?: { readonly name: string; readonly identity?: { readonly id: string; readonly tag: string; readonly specialties: readonly { readonly name: string; readonly image: string }[] }; readonly lead?: string; readonly art?: string; readonly summary?: readonly UiFact[]; readonly jobs?: readonly UiCard[] };
  readonly services?: Partial<Record<Service, UiService>>;
  readonly people?: readonly UiPerson[];
  readonly formation?: UiFormation;

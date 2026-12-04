@@ -32,3 +32,9 @@ Beyondrealm Chronicles（異界遠征錄）v0.1.0-prototype。來源各為獨立
 - gear-v3-early / gear-v3-late：12 件實際新增的裝備，各自有單獨透明圖示。
 - beasts-v3a / beasts-v3b：四座新探索區的普通怪物與首領圖鑑，16 張；遊戲仍無敵方即時棋子。
 - loot-v3：四區的正式原型地區材料，各有一致的透明插畫。
+
+## 完整遠征原型技能與裝備
+- complete-book-*：16 種技能領域封面，每卷可共用其領域的底圖。
+- complete-gear*：三個裝備底材級距，共 30 張裝備圖，加四張通用裝備欄位圖。
+- complete-sigil-1…8：依序每張兩個領域，每個領域四個可再組合的水彩符號，共 64 份。技能用這些真實效果、目標、佈局、傳授階段作組合，不等同 159 張各自繪製的素材。
+- complete-bindings.json 記錄每個新執行素材與來源之對應；build-complete-art.py 可由實際技能表資料重製。執行玩家包不需附來源母圖。

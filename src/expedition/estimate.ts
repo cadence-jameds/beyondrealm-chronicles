@@ -1,3 +1,4 @@
+import {fieldSkillRules} from '../rules/skill-content/exploration';
 import { MINUTE, OUTDOOR_EDGE_MS } from './map';
 import {graphNode, graphOutbound, graphPathCost, graphPathToEntry, regionGraph} from './regions';
 import {EXPEDITION_TUNING as T} from './tuning';
@@ -7,12 +8,14 @@ import type { Expedition, ExpeditionContext, NodeId, PlanInput, WorldFacts } fro
  * Planning projections only. No access to RNG, future occurrence IDs or visit.rng.
  * Budgets are authored prototype planning allowances, not promises of outcome or event predictions.
  */
-export type PlanningInput = Pick<PlanInput,'regionId'|'targetDepth'|'routePreference'|'useShortcut'|'transitMs'|'explorationPurpose'|'explorationPolicy'>;
+export type PlanningInput = Pick<PlanInput,'regionId'|'targetDepth'|'routePreference'|'useShortcut'|'transitMs'|'explorationPurpose'|'explorationPolicy'|'fieldSkillSnapshot'>;
 export type PlanningEstimate = {
   outboundMs:number; routeMs:number; exploreMs:number; battleReserveMs:number; restReserveMs:number;
   returnMs:number; plannedMs:number; minMs:number; maxMs:number; arrivalMinMs:number; arrivalMaxMs:number;
   departurePrepMs:number; settlementMs:number;
 };
+const fieldReserve=(list:PlanningInput['fieldSkillSnapshot'],used:readonly string[]=[])=>
+  [...new Set(Object.values(list??{}).flat())].filter(id=>!used.includes(id)&&Object.hasOwn(fieldSkillRules,id)).reduce((sum,id)=>sum+(fieldSkillRules[id]?.seconds??0)*1000,0);
 const planningBattleMs=2*MINUTE+500;
 function boundsForNodes(nodes:readonly NodeId[]){
   // Reserve one bounded encounter per eligible node plus normal rest, an event and up to three potions.
@@ -35,7 +38,8 @@ export function estimateExpedition(input:PlanningInput,facts:WorldFacts={}):Plan
   const exploreMs=nodes.reduce((sum,id)=>sum+graphNode(id).exploreMs,0);
   const returnPath=graphPathToEntry(nodes.at(-1)!,nodes,shortcut)!;
   const returnMs=graphPathCost(returnPath,shortcut)+outboundMs;
-  const {battleReserveMs,restReserveMs}=boundsForNodes(nodes);
+  const {battleReserveMs,restReserveMs:baseRestMs}=boundsForNodes(nodes);
+  const restReserveMs=baseRestMs+fieldReserve(input.fieldSkillSnapshot);
   const arrivalMinMs=outboundMs+routeMs+exploreMs+returnMs+T.earliestDepartureMs;
   const arrivalMaxMs=arrivalMinMs+battleReserveMs+restReserveMs;
   const minMs=arrivalMinMs+T.settleMs, maxMs=arrivalMaxMs+T.settleMs;
@@ -117,7 +121,7 @@ export function estimateActiveExpedition(expedition:Expedition,simMs:number,ctx:
   }
   if(status==='DEPARTING'){
     const est=estimateExpedition({regionId:plan.dungeonId,targetDepth:plan.targetDepth,routePreference:plan.routePreference,
-      useShortcut:plan.useShortcut,transitMs:plan.transitMs,explorationPurpose:plan.explorationPurpose,explorationPolicy:plan.explorationPolicy},
+      useShortcut:plan.useShortcut,transitMs:plan.transitMs,explorationPurpose:plan.explorationPurpose,explorationPolicy:plan.explorationPolicy,fieldSkillSnapshot:plan.fieldSkillSnapshot},
       {...ctx.facts,...(plan.useShortcut?{ElevatorRepaired:true}:{})});
     const elapsed=Math.max(0,now-plan.departureSimMs);
     return {minMs:Math.max(0,est.minMs-elapsed),maxMs:Math.max(0,est.maxMs-elapsed),arrivalMinMs:Math.max(0,est.arrivalMinMs-elapsed),
@@ -144,7 +148,8 @@ export function estimateActiveExpedition(expedition:Expedition,simMs:number,ctx:
   }
   const rest=nextNodes.slice(1).reduce((sum,id)=>sum+graphNode(id).exploreMs,0);
   const travel=graphPathCost(nextNodes,lift)+graphPathCost(finale,lift)+(plan.transitMs??OUTDOOR_EDGE_MS);
-  const {battleReserveMs,restReserveMs}=boundsForNodes(nextNodes);
+  const {battleReserveMs,restReserveMs:baseRestMs}=boundsForNodes(nextNodes);
+  const restReserveMs=baseRestMs+fieldReserve(plan.fieldSkillSnapshot,expedition.fieldSkillUses);
   const arrivalMinMs=currentWait+currentWork+rest+travel;
   const arrivalMaxMs=arrivalMinMs+battleReserveMs+restReserveMs+(status==='ENCOUNTER'?planningBattleMs:0);
   return {minMs:arrivalMinMs+T.settleMs,maxMs:arrivalMaxMs+T.settleMs,arrivalMinMs,arrivalMaxMs,safeReturn,isScheduled:false,

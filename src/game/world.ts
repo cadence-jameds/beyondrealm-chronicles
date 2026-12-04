@@ -9,14 +9,21 @@ type Gate='meadow'|'willow'|'ruins'|'ferry'|'orchard'|'marsh';
 export type LocalService='recruit'|'shop'|'heal'|'learn'|'quests';
 export type WorldNode={id:string;name:string;description:string;kind:'town'|'region'|'waypoint';x:number;y:number;art:string;gate?:Gate};
 export type TownDef={id:TownId;name:string;lead:string;art:string;services:Readonly<Partial<Record<LocalService,string>>>;mentor:readonly string[];merchandise:readonly string[]};
-const baseShop=['rust-sword','ash-spear','shortbow','broadblade','wood-shield','linen-coat','ration','potion','bandage','toolkit'];
+const baseShop=['rust-sword','ash-spear','shortbow','wood-shield','linen-coat','ration','potion','bandage','toolkit'];
 export const TOWNS:Readonly<Record<TownId,TownDef>>={
- mossbridge:{id:'mossbridge',name:'苔橋鎮',lead:'苔痕攀過石橋。鎮上的人正在替穿過異界之門的陌生旅人留一盞燈。',art:'town',services:{recruit:'諾爾的遠征會所',shop:'艾索的商店',heal:'梅雅的療養所',learn:'諾瓦的研習室',quests:'菲伊的委託簿'},merchandise:baseShop,mentor:['ember','stone-sweep','spring','shell','sword-arc','shield-guard']},
- 'willow-village':{id:'willow-village',name:'垂柳村',lead:'木橋與曬藥棚支在樹根之間。村人用風鈴回應遠征隊，也辨認林中不尋常的足音。',art:'willow-village',services:{recruit:'槐婆的林間客舍',shop:'藥草交換鋪',heal:'白蓁的藥棚',learn:'柳川的靜修環',quests:'槐婆的公告繩'},merchandise:['ration','potion','bandage','toolkit','thorn-spear','linen-coat'],mentor:['spring','river-mend','gale-cut','stone-aegis']},
- ferrytown:{id:'ferrytown',name:'灰蘆渡鎮',lead:'河面窄而冷。渡人把船繫在長竿下，銅匠的爐火依水位映出不同顏色。',art:'ferrytown',services:{recruit:'葦燈守望所',shop:'銅青的鍛具交換',heal:'渡口急救站',learn:'伊潮的觀潮書房',quests:'守渡人的航務簿'},merchandise:['ration','potion','bandage','toolkit','river-bow','bronze-shield','frost-coat','warden-charm'],mentor:['ember','river-mend','stone-aegis','piercing-lunge']},
+ mossbridge:{id:'mossbridge',name:'苔橋鎮',lead:'苔痕攀過石橋。鎮上的人正在替穿過異界之門的陌生旅人留一盞燈。',art:'town',services:{recruit:'諾爾的遠征會所',shop:'艾索的商店',heal:'梅雅的療養所',learn:'諾瓦的研習室',quests:'冒險者工會'},merchandise:baseShop,mentor:['ember','stone-sweep','spring','shell','sword-arc','shield-guard','creek-jet','iron-breath','dawn-ray','shelter-vow','low-kick','brace-shot']},
+ 'willow-village':{id:'willow-village',name:'垂柳村',lead:'木橋與曬藥棚支在樹根之間。村人用風鈴回應遠征隊，也辨認林中不尋常的足音。',art:'willow-village',services:{recruit:'槐婆的林間客舍',shop:'藥草交換鋪',heal:'白蓁的藥棚',learn:'柳川的靜修環',quests:'冒險者工會'},merchandise:['ration','potion','bandage','toolkit','thorn-spear','trail-pike'],mentor:['spring','river-mend','gale-cut','stone-aegis','lookout-eye','reed-familiar','bridging-light','creek-jet']},
+ ferrytown:{id:'ferrytown',name:'灰蘆渡鎮',lead:'河面窄而冷。渡人把船繫在長竿下，銅匠的爐火依水位映出不同顏色。',art:'ferrytown',services:{recruit:'葦燈守望所',shop:'銅青的鍛具交換',heal:'渡口急救站',learn:'伊潮的觀潮書房',quests:'冒險者工會'},merchandise:['ration','potion','bandage','toolkit','river-bow','bronze-shield'],mentor:['ember','river-mend','stone-aegis','piercing-lunge','ember-edge','wind-lance','brace-shot']},
 
- ambermill:{id:'ambermill',name:'琥珀磨坊鎮',lead:'有風時，磨輪下的銅篩會敲出聲響。果農和採石工在這裡交換晚餐與消息。',art:'ambermill',services:{recruit:'穀輪旅舍',shop:'金皮果商行',heal:'溫爐醫館',learn:'老磨坊的研習室',quests:'磨輪公所'},merchandise:['ration','potion','bandage','toolkit','broadblade','thorn-spear','bronze-shield'],mentor:['shell','sword-arc','shield-guard','piercing-lunge']},
- cloudwatch:{id:'cloudwatch',name:'望雲關',lead:'河岸之上的山牆為旅人擋住深夜霧氣。守關人把今晚的星象寫在灶旁。',art:'cloudwatch',services:{recruit:'聽雨驛站',shop:'關樓遠行舖',heal:'值夜醫棚',learn:'星候書閣',quests:'關門外的告示牆'},merchandise:['ration','potion','bandage','toolkit','river-bow','frost-coat','warden-charm'],mentor:['gale-cut','ember','river-mend','stone-aegis']},
+ ambermill:{id:'ambermill',name:'琥珀磨坊鎮',lead:'有風時，磨輪下的銅篩會敲出聲響。果農和採石工在這裡交換晚餐與消息。',art:'ambermill',services:{recruit:'穀輪旅舍',shop:'金皮果商行',heal:'溫爐醫館',learn:'老磨坊的研習室',quests:'冒險者工會'},merchandise:['ration','potion','bandage','toolkit','broadblade','stone-blade'],mentor:['shell','sword-arc','shield-guard','piercing-lunge','granite-drill','stone-softener','cinder-fan','broad-cleave']},
+ cloudwatch:{id:'cloudwatch',name:'望雲關',lead:'河岸之上的山牆為旅人擋住深夜霧氣。守關人把今晚的星象寫在灶旁。',art:'cloudwatch',services:{recruit:'聽雨驛站',shop:'關樓遠行舖',heal:'值夜醫棚',learn:'星候書閣',quests:'冒險者工會'},merchandise:['ration','potion','bandage','toolkit','frost-coat','warden-charm'],mentor:['gale-cut','ember','river-mend','stone-aegis','hollow-hex','mirage-veil','lookout-eye','shelter-vow']},
+};
+export const TOWN_IDENTITIES:Readonly<Record<TownId,{tag:string;specialties:readonly string[];guild:string;shop:string}>>={
+ mossbridge:{tag:'初來旅人的集散地',shop:'初行貨架：低門檻的單手劍、木槍、練習弓，還有整套初學防具。',guild:'菲伊管理苔橋分會的委託簿。新來的遠征隊先從曬場勘查或修復老礦道做起。',specialties:['plain-sword','wood-spear','practice-bow']},
+ 'willow-village':{tag:'林間藥棚與巡林客舍',shop:'巡林貨架：輕便獵弓、快劍、長槍、軟甲及防護串珠。回復藥水也比苔橋鎮便宜。',guild:'槐婆把採藥人和護林人的口信掛在分會的公告繩上。',specialties:['reed-edge','reed-bow','quilted-jacket']},
+ ferrytown:{tag:'河霧裡的渡口與鍛爐',shop:'渡務貨架：能沿水路帶著走的彎刀、河弓、裹靴、念珠和守渡用盾。',guild:'渡務分會接收守渡人的航務記錄，也替上山的隊伍登記回程。',specialties:['ford-saber','river-boots','bronze-shield']},
+ ambermill:{tag:'果園、磨輪與石匠',shop:'石工貨架：重劍、厚甲、鐵盾等耐用鍛具，適合想扛住正面衝擊的隊伍。',guild:'磨輪分會收果農與採石工的委託，優先找能帶回完整樣品的人。',specialties:['forge-blade','quarry-coat','dusk-gloves']},
+ cloudwatch:{tag:'守關人與星候旅驛',shop:'守關貨架：長柄兵器、高地用弓、抗寒衣和能格擋魔法的紋盾。',guild:'守關人在望雲分會收圖。哪一道堤能走、哪一面鏡可用，都得有人親自查明。',specialties:['marsh-glaive','cypress-bow','rune-targe']},
 };
 export const REGIONAL_INFO:Readonly<Record<RegionId,{name:string;home:TownId;hazard:string;level:string;resource:string;deeper:number;gate?:Gate;art:string}>>={
  mine:{name:'邊境廢棄礦坑',home:'mossbridge',hazard:'外圍洞鼠；深處硬殼生物和受損升降機。',level:'入門至高風險',resource:'銅礦石、甲蟲硬殼',deeper:4,art:'mine-entry'},
